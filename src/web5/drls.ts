@@ -1,4 +1,4 @@
-import { Convert } from '@web5/common';
+import { Convert } from '@enbox/common';
 
 export const drlFetchRecord = async (did: string, recordId: string) => {
   const dwebUrl = `https://dweb/${did}/records/${recordId}`;

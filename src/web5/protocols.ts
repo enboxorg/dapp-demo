@@ -1,6 +1,6 @@
 import { profileDefinition } from "@/protocols/profile";
 import { taskDefinition } from "@/protocols/tasks";
-import { DwnApi } from "@web5/api";
+import { DwnApi } from "@enbox/api";
 
 /**
  * Canonicalizes a given object according to RFC 8785 (https://tools.ietf.org/html/rfc8785),
