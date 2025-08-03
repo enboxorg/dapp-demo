@@ -52,21 +52,43 @@ export const Web5Provider: React.FC<{ children: React.ReactNode }> = ({
 
   useEffect(() => {
     if (web5Connection && !protocolsInitialized) {
+      // Check if we have a valid DID before installing protocols
+      if (!web5Connection.did) {
+        console.error('Web5Connection exists but DID is undefined:', web5Connection);
+        return;
+      }
+      
+      console.log('Installing protocols for DID:', web5Connection.did);
       installProtocols(web5Connection.web5.dwn, web5Connection.did).then(
         (installationResult) => {
           setProtocolsInitialized(installationResult);
         }
-      );
+      ).catch((error) => {
+        console.error('Protocol installation error:', error);
+      });
     }
   }, [web5Connection, protocolsInitialized]);
 
   const walletConnect = async (walletConnectOptions: ConnectOptions) => {
-    const connection = await Web5.connect({ walletConnectOptions, sync: '15s' });
-    window.web5 = connection;
-    localStorage.setItem('previouslyConnected', 'true');
-    setWeb5Connection(connection);
-    setIsConnecting(false);
-    return connection;
+    try {
+      console.log('Starting wallet connection with options:', walletConnectOptions);
+      const connection = await Web5.connect({ walletConnectOptions, sync: '15s' });
+      console.log('Connection result:', connection);
+      
+      if (!connection || !connection.did) {
+        throw new Error('Invalid connection result - missing did');
+      }
+      
+      window.web5 = connection;
+      localStorage.setItem('previouslyConnected', 'true');
+      setWeb5Connection(connection);
+      setIsConnecting(false);
+      return connection;
+    } catch (error) {
+      console.error('Wallet connection error:', error);
+      setIsConnecting(false);
+      throw error;
+    }
   }
 
   const connect = async () => {

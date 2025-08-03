@@ -74,12 +74,14 @@ const ConnectSelector: React.FC<ConnectSelectorProps> = ({
     setState('loading');
 
     try {
-      await walletConnect({
+      console.log('Starting wallet connection...');
+      const result = await walletConnect({
         connectServerUrl: "https://dwn.tbddev.org/beta/connect",
         walletUri: "web5://connect",
         displayName: "Todo DApp",
         permissionRequests: [{ protocolDefinition: profileDefinition }, { protocolDefinition: taskDefinition }],
         onWalletUriReady: (text: string) => {
+          console.log('Wallet URI ready:', text);
           const url = new URL(text);
           url.protocol = 'web+dwn';
           setQrCode(url.toString());
@@ -99,8 +101,10 @@ const ConnectSelector: React.FC<ConnectSelectorProps> = ({
             addEventListener('message', eventListener);
           });
         },
-      })
+      });
+      console.log('Wallet connection result:', result);
     } catch(error) {
+      console.error('Error in handleConnect:', error);
       toastError('Error connecting to wallet', error);
     } finally {
       setState('done');
