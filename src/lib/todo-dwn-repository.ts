@@ -1,5 +1,5 @@
 import { taskDefinition } from "@/protocols/tasks";
-import { DwnApi } from "@web5/api";
+import { DwnApi } from "@enbox/api";
 
 export interface Task {
   id?: string;

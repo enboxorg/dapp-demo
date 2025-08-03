@@ -1,6 +1,6 @@
 import React, { createContext, useEffect, useState } from "react";
 
-import { ConnectOptions, Web5, Web5ConnectResult } from "@web5/api";
+import { ConnectOptions, Web5, Web5ConnectResult } from "@enbox/api";
 import { installProtocols } from "./protocols";
 
 declare global {

@@ -3,7 +3,7 @@
 There are many ways to be an open source contributor, and we're here to help you on your way! You may:
 
 - Propose ideas in our
-  [discord](https://discord.gg/tbd)
+  [discord](https://discord.gg/enbox)
 - Raise an issue or pull request in this very same GH repo
 - Help another contributor with one of their questions, or a code review
 - Suggest improvements to our Getting Started documentation by supplying a Pull Request
@@ -27,7 +27,7 @@ Anyone from the community is welcome (and encouraged!) to raise issues via
 
 ### Discussions
 
-Design discussions and proposals take place in our [discord](https://discord.gg/tbd).
+Design discussions and proposals take place in our [discord](https://discord.gg/enbox).
 
 We advocate an asynchronous, written debate model - so write up your thoughts and invite the community to join in!
 
