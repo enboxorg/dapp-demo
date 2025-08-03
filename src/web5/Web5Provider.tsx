@@ -75,7 +75,7 @@ export const Web5Provider: React.FC<{ children: React.ReactNode }> = ({
     try {
       const connectOptions = {
         techPreview: {
-          dwnEndpoints: ["http://localhost:3000"],
+          dwnEndpoints: ["https://enbox-production.up.railway.app/"],
         },
         sync: '15s',
       };

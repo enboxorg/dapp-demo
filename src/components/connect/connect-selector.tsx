@@ -70,7 +70,7 @@ const ConnectSelector: React.FC<ConnectSelectorProps> = ({
   const handleConnect = async () => {
     if (!walletConnect) {
       throw new Error('Wallet connect not available');
-    } 
+    }
     setState('loading');
 
     try {
