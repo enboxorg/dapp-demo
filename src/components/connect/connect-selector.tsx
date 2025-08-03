@@ -77,6 +77,7 @@ const ConnectSelector: React.FC<ConnectSelectorProps> = ({
       await walletConnect({
         connectServerUrl: "https://dwn.tbddev.org/beta/connect",
         walletUri: "web5://connect",
+        displayName: "Todo DApp",
         permissionRequests: [{ protocolDefinition: profileDefinition }, { protocolDefinition: taskDefinition }],
         onWalletUriReady: (text: string) => {
           const url = new URL(text);
