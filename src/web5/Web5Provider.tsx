@@ -95,13 +95,7 @@ export const Web5Provider: React.FC<{ children: React.ReactNode }> = ({
     setIsConnecting(true);
 
     try {
-      const connectOptions = {
-        techPreview: {
-          dwnEndpoints: ["https://enbox-production.up.railway.app/"],
-        },
-        sync: '15s',
-      };
-      const connection = await Web5.connect(connectOptions);
+      const connection = await Web5.connect({ sync: '15s' });
       window.web5 = connection;
       localStorage.setItem('previouslyConnected', 'true');
       setWeb5Connection(connection);
