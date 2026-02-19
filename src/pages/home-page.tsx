@@ -14,7 +14,10 @@ export const HomePage = () => {
 
   useEffect(() => {
     if (connect && !isConnecting && !isConnected && previouslyConnected === true) {
-      connect();
+      connect().catch(() => {
+        // Clear flag on connection failure to prevent infinite retry loop.
+        localStorage.setItem('previouslyConnected', 'false');
+      });
     }
   }, [ previouslyConnected, connect, isConnected, isConnecting ]);
 

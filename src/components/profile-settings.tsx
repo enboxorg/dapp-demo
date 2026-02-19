@@ -63,24 +63,45 @@ export const ProfileSettings = () => {
     setIsLoading(true);
 
     try {
-      const profileRecord = await drlReadProtocolJson(did, profileUri, "social");
-
-      const res = await dwn.records.create({
-        data: {
-          ...profileRecord,
-          displayName,
-        },
+      // Query for an existing profile record to avoid creating duplicates.
+      const { records } = await dwn.records.query({
         message: {
-          published: true,
-          recipient: did,
-          dataFormat: "application/json",
-          protocol: profileUri,
-          protocolPath: "social",
+          filter: {
+            protocol: profileUri,
+            protocolPath: "social",
+            dataFormat: "application/json",
+          },
         },
       });
 
-      console.info({ res });
-      res.record?.send();
+      const existingRecord = records && records.length > 0 ? records[0] : undefined;
+      const profileData = existingRecord
+        ? { ...(await existingRecord.data.json()), displayName }
+        : { displayName };
+
+      if (existingRecord) {
+        // Update the existing record instead of creating a new one.
+        const { status } = await existingRecord.update({
+          data: profileData,
+          published: true,
+        });
+        if (status.code === 202) {
+          await existingRecord.send();
+        }
+      } else {
+        // No existing record — create a new one.
+        const res = await dwn.records.create({
+          data: profileData,
+          message: {
+            published: true,
+            recipient: did,
+            dataFormat: "application/json",
+            protocol: profileUri,
+            protocolPath: "social",
+          },
+        });
+        await res.record?.send();
+      }
 
       await setProfileImage();
 

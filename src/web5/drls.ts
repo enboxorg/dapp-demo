@@ -30,7 +30,6 @@ export const drlReadProtocolJson = async (
   subpath: string
 ) => {
   const res = await drlReadProtocol(did, protocolIdUri, subpath);
-  console.info("drlReadProtocolJson", {res}); // TODO: remove
   return handleJsonResponse(res);
 };
 
