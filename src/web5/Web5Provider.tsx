@@ -41,13 +41,14 @@ export const Web5Provider: React.FC<{ children: React.ReactNode }> = ({
       setPreviouslyConnected(previouslyConnected === 'true');
     }
 
-    window.addEventListener('storage', (event) => {
+    const handleStorageChange = (event: StorageEvent) => {
       if (event.key === 'previouslyConnected') {
-        setPreviouslyConnected(event.newValue === 'true')
+        setPreviouslyConnected(event.newValue === 'true');
       }
-    });
+    };
 
-
+    window.addEventListener('storage', handleStorageChange);
+    return () => window.removeEventListener('storage', handleStorageChange);
   }, [ setPreviouslyConnected ]);
 
   useEffect(() => {

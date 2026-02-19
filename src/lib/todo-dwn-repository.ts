@@ -91,7 +91,7 @@ export class TodoDwnRepository {
   }
 
   async findTaskRecord(recordId: string) {
-    const { record } = await this.dwn.records.read({
+    const { record, status } = await this.dwn.records.read({
       protocol: taskDefinition.protocol,
       message: {
         filter: {
@@ -100,7 +100,11 @@ export class TodoDwnRepository {
       },
     });
 
-    return record.id ? record : undefined;
+    if (status.code < 200 || status.code >= 300 || !record) {
+      return undefined;
+    }
+
+    return record;
   }
 
   async listTasksRecords() {
