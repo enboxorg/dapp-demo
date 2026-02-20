@@ -1,5 +1,5 @@
 import { ProfileDefinition, ConnectDefinition, ListsDefinition } from '@enbox/protocols';
-import { DwnApi } from "@enbox/api";
+import { DwnApi } from "@enbox/api/advanced";
 
 /**
  * Canonicalizes an object per RFC 8785 (JSON Canonicalization Scheme).
@@ -24,7 +24,7 @@ function canonicalize(obj: { [key: string]: unknown }): string {
 const protocols = [ProfileDefinition, ConnectDefinition, ListsDefinition];
 
 export const installProtocols = async (dwn: DwnApi, did: string) => {
-  const installed = await dwn.protocols.query({ message: {} });
+  const installed = await dwn.protocols.query({ filter: {} });
   const configurationPromises = [];
   try {
     for (const definition of protocols) {
@@ -36,13 +36,13 @@ export const installProtocols = async (dwn: DwnApi, did: string) => {
         console.info("installing protocol: " + definition.protocol);
         configurationPromises.push(
           dwn.protocols.configure({
-            message: { definition },
+            definition,
           })
         );
       } else if (canonicalize(record.definition) !== canonicalize(definition)) {
         console.info("updating protocol: " + definition.protocol);
         configurationPromises.push(dwn.protocols.configure({
-          message: { definition }
+          definition,
         }));
       } else {
         console.info("protocol already installed: " + definition.protocol);

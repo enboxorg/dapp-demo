@@ -1,5 +1,5 @@
 import { ListsDefinition } from "@enbox/protocols";
-import { DwnApi } from "@enbox/api";
+import { DwnApi } from "@enbox/api/advanced";
 
 export interface Task {
   id?: string;
@@ -35,13 +35,11 @@ export class TodoDwnRepository {
 
     // Look for an existing todo list
     const { records } = await this.dwn.records.query({
-      message: {
-        filter: {
-          protocol,
-          protocolPath: "list",
-          dataFormat: "application/json",
-          tags: { listType: 'todo' },
-        },
+      filter: {
+        protocol,
+        protocolPath: "list",
+        dataFormat: "application/json",
+        tags: { listType: 'todo' },
       },
     });
 
@@ -51,15 +49,13 @@ export class TodoDwnRepository {
     }
 
     // Create the default todo list
-    const { status, record } = await this.dwn.records.create({
+    const { status, record } = await this.dwn.records.write({
       data: { name: "Tasks", description: "Default task list", listType: "todo" as const },
-      message: {
-        protocol,
-        protocolPath: "list",
-        schema: ListsDefinition.types.list.schema,
-        dataFormat: "application/json",
-        tags: { listType: 'todo' },
-      },
+      protocol,
+      protocolPath: "list",
+      schema: ListsDefinition.types.list.schema,
+      dataFormat: "application/json",
+      tags: { listType: 'todo' },
     });
 
     if (status.code !== 202 || !record) {
@@ -75,12 +71,10 @@ export class TodoDwnRepository {
     await this.ensureList();
 
     const { records } = await this.dwn.records.query({
-      message: {
-        filter: {
-          protocol,
-          protocolPath: "list/item",
-          dataFormat: "application/json",
-        },
+      filter: {
+        protocol,
+        protocolPath: "list/item",
+        dataFormat: "application/json",
       },
     });
 
@@ -99,15 +93,13 @@ export class TodoDwnRepository {
   async createTask(task: Task): Promise<void> {
     const listId = await this.ensureList();
 
-    const { status, record } = await this.dwn.records.create({
+    const { status, record } = await this.dwn.records.write({
       data: { title: task.title, completed: task.completed },
-      message: {
-        protocol,
-        protocolPath: "list/item",
-        schema: ListsDefinition.types.item.schema,
-        dataFormat: "application/json",
-        parentContextId: listId,
-      },
+      protocol,
+      protocolPath: "list/item",
+      schema: ListsDefinition.types.item.schema,
+      dataFormat: "application/json",
+      parentContextId: listId,
     });
 
     if (status.code !== 202) {
@@ -128,13 +120,13 @@ export class TodoDwnRepository {
       throw new Error("Task not found");
     }
 
-    const { status } = await record.update({
+    const { status, record: updatedRecord } = await record.update({
       data: { title: task.title, completed: task.completed },
     });
     if (status.code !== 202) {
       throw new Error(status.detail);
     }
-    await record.send();
+    await updatedRecord.send();
   }
 
   async deleteTask(recordId: string): Promise<void> {
@@ -142,16 +134,14 @@ export class TodoDwnRepository {
     if (!record) {
       throw new Error("Task not found");
     }
-    await record.delete();
-    await record.send();
+    const { record: deletedRecord } = await record.delete();
+    await deletedRecord.send();
   }
 
   private async findTaskRecord(recordId: string) {
     const { record, status } = await this.dwn.records.read({
-      message: {
-        filter: {
-          recordId,
-        },
+      filter: {
+        recordId,
       },
     });
 
