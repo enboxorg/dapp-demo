@@ -66,12 +66,10 @@ export const ProfileSettings = () => {
     try {
       // Query for an existing profile record to avoid creating duplicates.
       const { records } = await dwn.records.query({
-        message: {
-          filter: {
-            protocol: profileUri,
-            protocolPath: "profile",
-            dataFormat: "application/json",
-          },
+        filter: {
+          protocol: profileUri,
+          protocolPath: "profile",
+          dataFormat: "application/json",
         },
       });
 
@@ -82,25 +80,23 @@ export const ProfileSettings = () => {
 
       if (existingRecord) {
         // Update the existing record instead of creating a new one.
-        const { status } = await existingRecord.update({
+        const { status, record: updatedRecord } = await existingRecord.update({
           data: profileData,
           published: true,
         });
         if (status.code === 202) {
-          setProfileRecordId(existingRecord.id);
-          await existingRecord.send();
+          setProfileRecordId(updatedRecord.id);
+          await updatedRecord.send();
         }
       } else {
         // No existing record — create a new one.
-        const res = await dwn.records.create({
+        const res = await dwn.records.write({
           data: profileData,
-          message: {
-            published: true,
-            recipient: did,
-            dataFormat: "application/json",
-            protocol: profileUri,
-            protocolPath: "profile",
-          },
+          published: true,
+          recipient: did,
+          dataFormat: "application/json",
+          protocol: profileUri,
+          protocolPath: "profile",
         });
         if (res.record) {
           setProfileRecordId(res.record.id);
@@ -140,16 +136,14 @@ export const ProfileSettings = () => {
   };
 
   const createAvatarImage = async (blob: Blob) => {
-    const { record, status } = await dwn.records.create({
+    const { record, status } = await dwn.records.write({
       data: blob,
-      message: {
-        published: true,
-        recipient: did,
-        dataFormat: blob.type,
-        protocol: profileUri,
-        protocolPath: "profile/avatar",
-        ...(profileRecordId ? { parentContextId: profileRecordId } : {}),
-      },
+      published: true,
+      recipient: did,
+      dataFormat: blob.type,
+      protocol: profileUri,
+      protocolPath: "profile/avatar",
+      ...(profileRecordId ? { parentContextId: profileRecordId } : {}),
     });
 
     console.info({ record, status });
