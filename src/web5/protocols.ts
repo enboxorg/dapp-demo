@@ -24,7 +24,7 @@ function canonicalize(obj: { [key: string]: unknown }): string {
 const protocols = [ProfileDefinition, ConnectDefinition, ListsDefinition];
 
 export const installProtocols = async (dwn: DwnApi, did: string) => {
-  const installed = await dwn.protocols.query({ filter: {} });
+  const installed = await dwn.protocols.query({});
   const configurationPromises = [];
   try {
     for (const definition of protocols) {
