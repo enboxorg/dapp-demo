@@ -6,8 +6,7 @@ import { useEffect, useState } from "react";
 import ConnectQR from "./connect-qr";
 import ConnectPin from "./connect-pin";
 import { toastError } from "@/lib/utils";
-import { profileDefinition } from "@/protocols/profile";
-import { taskDefinition } from "@/protocols/tasks";
+import { ProfileDefinition, ListsDefinition } from '@enbox/protocols';
 
 
 interface ConnectSelectorProps {
@@ -79,7 +78,7 @@ const ConnectSelector: React.FC<ConnectSelectorProps> = ({
         connectServerUrl: "https://enbox-dwn.fly.dev/connect",
         walletUri: "web5://connect",
         displayName: "Todo DApp",
-        permissionRequests: [{ protocolDefinition: profileDefinition }, { protocolDefinition: taskDefinition }],
+        permissionRequests: [{ protocolDefinition: ProfileDefinition }, { protocolDefinition: ListsDefinition }],
         onWalletUriReady: (text: string) => {
           console.log('Wallet URI ready:', text);
           const url = new URL(text);

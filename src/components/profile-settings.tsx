@@ -7,7 +7,7 @@ import { drlReadProtocolJson, drlReadProtocolUrl } from "@/web5/drls";
 import { toastError, toastSuccess } from "@/lib/utils";
 import { Loader2Icon, UserIcon } from "lucide-react";
 import { Label } from "./ui/label";
-import { profileDefinition } from "@/protocols/profile";
+import { ProfileDefinition } from "@enbox/protocols";
 
 export const ProfileSettings = () => {
   const { dwn, did } = useWeb5();
@@ -15,11 +15,12 @@ export const ProfileSettings = () => {
   const [isUpdated, setIsUpdated] = useState(false);
   const [displayName, setDisplayName] = useState("");
   const [hasProfileName, setHasProfileName] = useState(false);
+  const [profileRecordId, setProfileRecordId] = useState<string | undefined>();
   const [avatarFileInput, setAvatarInput] = useState<File | undefined>();
   const [avatarLoadError, setAvatarLoadError] = useState<string | undefined>();
   const avatarInputRef = useRef<HTMLInputElement>(null);
 
-  const profileUri = profileDefinition.protocol;
+  const profileUri = ProfileDefinition.protocol;
 
   useEffect(() => {
     if (did) {
@@ -33,7 +34,7 @@ export const ProfileSettings = () => {
 
   const loadProfile = async () => {
     try {
-      const profileRecord = await drlReadProtocolJson(did, profileUri, "social");
+      const profileRecord = await drlReadProtocolJson(did, profileUri, "profile");
       setDisplayName(profileRecord?.displayName);
       setHasProfileName(true);
     } catch (e) {
@@ -68,7 +69,7 @@ export const ProfileSettings = () => {
         message: {
           filter: {
             protocol: profileUri,
-            protocolPath: "social",
+            protocolPath: "profile",
             dataFormat: "application/json",
           },
         },
@@ -76,7 +77,7 @@ export const ProfileSettings = () => {
 
       const existingRecord = records && records.length > 0 ? records[0] : undefined;
       const profileData = existingRecord
-        ? { ...(await existingRecord.data.json()), displayName }
+        ? { ...(await existingRecord.data.json() as Record<string, unknown>), displayName }
         : { displayName };
 
       if (existingRecord) {
@@ -86,6 +87,7 @@ export const ProfileSettings = () => {
           published: true,
         });
         if (status.code === 202) {
+          setProfileRecordId(existingRecord.id);
           await existingRecord.send();
         }
       } else {
@@ -97,10 +99,13 @@ export const ProfileSettings = () => {
             recipient: did,
             dataFormat: "application/json",
             protocol: profileUri,
-            protocolPath: "social",
+            protocolPath: "profile",
           },
         });
-        await res.record?.send();
+        if (res.record) {
+          setProfileRecordId(res.record.id);
+          await res.record.send();
+        }
       }
 
       await setProfileImage();
@@ -142,7 +147,8 @@ export const ProfileSettings = () => {
         recipient: did,
         dataFormat: blob.type,
         protocol: profileUri,
-        protocolPath: "avatar",
+        protocolPath: "profile/avatar",
+        ...(profileRecordId ? { parentContextId: profileRecordId } : {}),
       },
     });
 
@@ -169,7 +175,7 @@ export const ProfileSettings = () => {
               />
             ) : hasProfileName && !avatarLoadError ? (
               <img
-                src={drlReadProtocolUrl(did, profileUri, "avatar")}
+                src={drlReadProtocolUrl(did, profileUri, "profile/avatar")}
                 alt="Avatar"
                 onError={(e) => setAvatarLoadError(e.type)}
                 className="rounded-full w-full h-full object-cover cursor-pointer"
