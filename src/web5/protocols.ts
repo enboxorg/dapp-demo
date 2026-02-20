@@ -1,43 +1,27 @@
-import { profileDefinition } from "@/protocols/profile";
-import { taskDefinition } from "@/protocols/tasks";
+import { ProfileDefinition, ConnectDefinition, ListsDefinition } from '@enbox/protocols';
 import { DwnApi } from "@enbox/api";
 
 /**
- * Canonicalizes a given object according to RFC 8785 (https://tools.ietf.org/html/rfc8785),
- * which describes JSON Canonicalization Scheme (JCS). This function sorts the keys of the
- * object and its nested objects alphabetically and then returns a stringified version of it.
- * This method handles nested objects, array values, and null values appropriately.
- *
- * @param obj - The object to canonicalize.
- * @returns The stringified version of the input object with its keys sorted alphabetically
- * per RFC 8785.
+ * Canonicalizes an object per RFC 8785 (JSON Canonicalization Scheme).
+ * Sorts keys alphabetically and stringifies.
  */
-export function canonicalize(obj: { [key: string]: any }): string {
-  /**
-   * Recursively sorts the keys of an object.
-   *
-   * @param obj - The object whose keys are to be sorted.
-   * @returns A new object with sorted keys.
-   */
-  const sortObjKeys = (obj: { [key: string]: any }): { [key: string]: any } => {
+function canonicalize(obj: { [key: string]: unknown }): string {
+  const sortObjKeys = (obj: unknown): unknown => {
     if (obj !== null && typeof obj === 'object' && !Array.isArray(obj)) {
-      const sortedKeys = Object.keys(obj).sort();
-      const sortedObj: { [key: string]: any } = {};
+      const sortedKeys = Object.keys(obj as Record<string, unknown>).sort();
+      const sortedObj: Record<string, unknown> = {};
       for (const key of sortedKeys) {
-        // Recursively sort keys of nested objects.
-        sortedObj[key] = sortObjKeys(obj[key]);
+        sortedObj[key] = sortObjKeys((obj as Record<string, unknown>)[key]);
       }
       return sortedObj;
     }
     return obj;
   };
 
-  // Stringify and return the final sorted object.
-  const sortedObj = sortObjKeys(obj);
-  return JSON.stringify(sortedObj);
+  return JSON.stringify(sortObjKeys(obj));
 }
 
-const protocols = [ profileDefinition, taskDefinition ];
+const protocols = [ProfileDefinition, ConnectDefinition, ListsDefinition];
 
 export const installProtocols = async (dwn: DwnApi, did: string) => {
   const installed = await dwn.protocols.query({ message: {} });
@@ -59,7 +43,7 @@ export const installProtocols = async (dwn: DwnApi, did: string) => {
         console.info("updating protocol: " + definition.protocol);
         configurationPromises.push(dwn.protocols.configure({
           message: { definition }
-        }))
+        }));
       } else {
         console.info("protocol already installed: " + definition.protocol);
       }

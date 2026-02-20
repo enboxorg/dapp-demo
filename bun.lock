@@ -5,10 +5,11 @@
     "": {
       "name": "@enbox/dapp-demo",
       "dependencies": {
-        "@enbox/agent": "^0.1.3",
-        "@enbox/api": "^0.0.8",
-        "@enbox/browser": "^0.0.3",
+        "@enbox/agent": "^0.1.5",
+        "@enbox/api": "^0.1.1",
+        "@enbox/browser": "^0.0.4",
         "@enbox/common": "^0.0.3",
+        "@enbox/protocols": "^0.2.0",
         "@radix-ui/react-checkbox": "^1.1.1",
         "@radix-ui/react-collapsible": "^1.1.0",
         "@radix-ui/react-dropdown-menu": "^2.1.1",
@@ -256,19 +257,23 @@
 
     "@dnsquery/dns-packet": ["@dnsquery/dns-packet@6.1.1", "", { "dependencies": { "@leichtgewicht/ip-codec": "^2.0.4", "utf8-codec": "^1.0.0" } }, "sha512-WXTuFvL3G+74SchFAtz3FgIYVOe196ycvGsMgvSH/8Goptb1qpIQtIuM4SOK9G9lhMWYpHxnXyy544ZhluFOew=="],
 
-    "@enbox/agent": ["@enbox/agent@0.1.3", "", { "dependencies": { "@enbox/common": "0.0.3", "@enbox/crypto": "0.0.3", "@enbox/dids": "0.0.3", "@enbox/dwn-sdk-js": "0.0.4", "@scure/bip39": "1.2.2", "abstract-level": "1.0.4", "ed25519-keygen": "0.4.11", "level": "8.0.0", "ms": "2.1.3", "ulidx": "2.1.0" } }, "sha512-87/qhuOvTF9F6l85LsVMDFGa+f3AnUXBZScypt90a1kZP0pBV9X1qx9rX1Wg9Zcsl9ZDp9SgXPq1BolILXp7SQ=="],
+    "@enbox/agent": ["@enbox/agent@0.1.5", "", { "dependencies": { "@enbox/common": "0.0.3", "@enbox/crypto": "0.0.4", "@enbox/dids": "0.0.4", "@enbox/dwn-clients": "0.0.3", "@enbox/dwn-sdk-js": "0.0.6", "@scure/bip39": "1.2.2", "abstract-level": "1.0.4", "ed25519-keygen": "0.4.11", "level": "8.0.0", "ms": "2.1.3", "ulidx": "2.1.0" } }, "sha512-E0/N7aE9ePLXaEJQKiNKe96eXgE9TQgKKFwM14kB0uk+onagd0hUMIbGzfHSKIihNkDicjFcE00CJfc9YWO+fw=="],
 
-    "@enbox/api": ["@enbox/api@0.0.8", "", { "dependencies": { "@enbox/agent": "0.1.3", "@enbox/common": "0.0.3" } }, "sha512-DgsPYhcHlb8Rx7Ug1Z6mSoJCjk8gYukbCamWMjkQfYuKYqxFWqZt2IVeH/BQ5JFxCTHKgQkTOdxaut4wA3AYcA=="],
+    "@enbox/api": ["@enbox/api@0.1.1", "", { "dependencies": { "@enbox/agent": "0.1.5", "@enbox/common": "0.0.3", "@enbox/dwn-clients": "0.0.3" } }, "sha512-6pg6aLp2u3mNx+CIsijOrPUduTPSJhwgBxJOZF95mPpIPJjITN1Gis2C+spU/CU4bjRmdOkIWo3ffu0KKC54TQ=="],
 
-    "@enbox/browser": ["@enbox/browser@0.0.3", "", { "dependencies": { "@enbox/dids": "0.0.3" } }, "sha512-idwxYabPmivztzirmD4zN2lZ5SD8n1ZcsZouYLwTbDko5Ma0UiAhliGsEzlntMXQlQN22nJ8gNQsXEQPbRgwRg=="],
+    "@enbox/browser": ["@enbox/browser@0.0.4", "", { "dependencies": { "@enbox/dids": "0.0.4" } }, "sha512-16cMcM5wgmpODpwQfAbB93dll/ORuog1sJRRoVmpikvWJvm4j07wq6fY1dssu1/lhJEQjXeL51DnrTP91ydNDg=="],
 
     "@enbox/common": ["@enbox/common@0.0.3", "", { "dependencies": { "@isaacs/ttlcache": "1.4.1", "level": "8.0.1", "multiformats": "13.1.0" } }, "sha512-i8bn7zfqAdPRWi78DOsW7FELE2eutnhSUHjlpkSUjzciGoKdDS5ZvMnLctxPrdeDgn4+hEM9X6fog/w8EMEEcA=="],
 
-    "@enbox/crypto": ["@enbox/crypto@0.0.3", "", { "dependencies": { "@enbox/common": "0.0.3", "@noble/ciphers": "0.5.3", "@noble/curves": "1.3.0", "@noble/hashes": "1.4.0" } }, "sha512-pFJKC/MPkSi5qAWItJ6nfONLEp8LT9KtPPIsXqKoA/dOZlXq032hTHqyNbI/pycki4l/eBRkYVEGB0FIPq3Oeg=="],
+    "@enbox/crypto": ["@enbox/crypto@0.0.4", "", { "dependencies": { "@enbox/common": "0.0.3", "@noble/ciphers": "0.5.3", "@noble/curves": "1.3.0", "@noble/hashes": "1.4.0" } }, "sha512-M6zH8nVykI6sKNIHgOPY4EwXeAFZsame782jhUtOvQTy3e6qg2GsZ/4NBSNZcVBhzcgprlBaaUr+hafZgoFpag=="],
 
-    "@enbox/dids": ["@enbox/dids@0.0.3", "", { "dependencies": { "@decentralized-identity/ion-sdk": "1.0.4", "@dnsquery/dns-packet": "6.1.1", "@enbox/common": "0.0.3", "@enbox/crypto": "0.0.3", "abstract-level": "1.0.4", "bencode": "4.0.0", "level": "8.0.1", "ms": "2.1.3" } }, "sha512-THFDxPwtOv2rx27T8yq3RrDeQhScM49IoRm6apf7ZTsd07zq9W9+lKMBPTbe9/WuqmGFZKrjHnAd8ruHNor4VA=="],
+    "@enbox/dids": ["@enbox/dids@0.0.4", "", { "dependencies": { "@decentralized-identity/ion-sdk": "1.0.4", "@dnsquery/dns-packet": "6.1.1", "@enbox/common": "0.0.3", "@enbox/crypto": "0.0.4", "abstract-level": "1.0.4", "bencode": "4.0.0", "level": "8.0.1", "ms": "2.1.3" } }, "sha512-Wk1tKFEikxR1jAbJtXYvXuWTFMc4hf4zdbxByn+I+0HlRxyKRbYvhVhimImuVpoWMHVivpz/Suoqohc2QhweUw=="],
 
-    "@enbox/dwn-sdk-js": ["@enbox/dwn-sdk-js@0.0.4", "", { "dependencies": { "@enbox/crypto": "0.0.3", "@enbox/dids": "0.0.3", "@ipld/dag-cbor": "9.0.3", "@js-temporal/polyfill": "0.4.4", "@noble/ciphers": "0.5.3", "@noble/curves": "1.4.2", "@noble/ed25519": "2.0.0", "@noble/secp256k1": "2.0.0", "abstract-level": "1.0.3", "ajv": "8.18.0", "eciesjs": "0.4.5", "interface-blockstore": "5.2.3", "interface-store": "5.1.2", "ipfs-unixfs-exporter": "13.1.5", "ipfs-unixfs-importer": "15.1.5", "level": "8.0.0", "lodash": "4.17.21", "lru-cache": "9.1.2", "multiformats": "11.0.2", "uint8arrays": "5.1.0", "ulidx": "2.1.0" } }, "sha512-Vz62UXbKUEtpnX7vQCHq3ZrNO0Ly3YWx7lbgdHiFaNqbVUF73kv2ZcUPPAZjqkfSneobmtJ7mJE1viIES6+NLg=="],
+    "@enbox/dwn-clients": ["@enbox/dwn-clients@0.0.3", "", { "dependencies": { "@enbox/common": "0.0.3", "@enbox/crypto": "0.0.4", "@enbox/dwn-sdk-js": "0.0.6", "ms": "2.1.3" } }, "sha512-va+yQW6ryfwtC0g9YJ9oemlbhBMWQRJ4cbIuHX9aSBDLuvjXMyTxpCXQ8Gg/t1ySLGxpmbJjqkTyRpf8WL0/YA=="],
+
+    "@enbox/dwn-sdk-js": ["@enbox/dwn-sdk-js@0.0.6", "", { "dependencies": { "@enbox/crypto": "0.0.4", "@enbox/dids": "0.0.4", "@ipld/dag-cbor": "9.0.3", "@js-temporal/polyfill": "0.4.4", "@noble/ciphers": "0.5.3", "@noble/curves": "1.4.2", "@noble/ed25519": "2.0.0", "@noble/secp256k1": "2.0.0", "abstract-level": "1.0.3", "ajv": "8.18.0", "interface-blockstore": "5.2.3", "interface-store": "5.1.2", "ipfs-unixfs-exporter": "13.1.5", "ipfs-unixfs-importer": "15.1.5", "level": "8.0.0", "lodash": "4.17.21", "lru-cache": "9.1.2", "multiformats": "11.0.2", "uint8arrays": "5.1.0", "ulidx": "2.1.0" } }, "sha512-eMbPtrfkr5iEn8+V31vwqgL9YjoCcTCjnkoSpttuUsd+tPdDFiFUxkIvpspO/efbfl19O/PxKqhGErBxZL60qA=="],
+
+    "@enbox/protocols": ["@enbox/protocols@0.2.0", "", { "dependencies": { "@enbox/api": "0.1.1", "@enbox/dwn-sdk-js": "0.0.6" } }, "sha512-4hch3MqcZixFFzE8QWG2QZT7A0OazE/fnE1ckNyXux35dBtpT+EffpQEKrTU/ZLnZK775hkuqy+njGraJKdAyQ=="],
 
     "@esbuild/aix-ppc64": ["@esbuild/aix-ppc64@0.21.5", "", { "os": "aix", "cpu": "ppc64" }, "sha512-1SDgH6ZSPTlggy1yI6+Dbkiz8xzpHJEVAlF/AM1tHPLsf5STom9rwtjE4hKAF20FfXXNTFqEYXyJNWh1GiZedQ=="],
 
@@ -793,8 +798,6 @@
     "domain-browser": ["domain-browser@4.22.0", "", {}, "sha512-IGBwjF7tNk3cwypFNH/7bfzBcgSCbaMOD3GsaY1AU/JRrnHnYgEM0+9kQt52iZxjNsjBtJYtao146V+f8jFZNw=="],
 
     "dunder-proto": ["dunder-proto@1.0.1", "", { "dependencies": { "call-bind-apply-helpers": "^1.0.1", "es-errors": "^1.3.0", "gopd": "^1.2.0" } }, "sha512-KIN/nDJBQRcXw0MLVhZE9iQHmG68qAVIBg9CqmUYjmQIhgij9U5MFvrqkUL5FbtyyzZuOeOt0zdeRe4UY7ct+A=="],
-
-    "eciesjs": ["eciesjs@0.4.5", "", { "dependencies": { "@noble/ciphers": "^0.3.0", "@noble/curves": "^1.2.0", "@noble/hashes": "^1.3.2" } }, "sha512-2zSRIygO48LpdS95Rwt9ryIkJNO37IdbkjRsnYyAn7gx7e4WPBNimnk6jGNdx2QQYr/VJRPnSVdwQpO5bycYZw=="],
 
     "ed25519-keygen": ["ed25519-keygen@0.4.11", "", { "dependencies": { "@noble/curves": "~1.3.0", "@noble/hashes": "~1.3.3", "@scure/base": "~1.1.5", "micro-packed": "~0.5.2" } }, "sha512-UKxebk/eoW/0yy6BcyCkgAvN2/VzwVXiMVHgKNYBMX6T0fJRAE3WWvH2inyuBvMIJaOqlkc3utylUvL8yW6SOg=="],
 
@@ -1733,10 +1736,6 @@
     "create-ecdh/bn.js": ["bn.js@4.12.3", "", {}, "sha512-fGTi3gxV/23FTYdAoUtLYp6qySe2KE3teyZitipKNRuVYcBkoP/bB3guXN/XVKUe9mxCHXnc9C4ocyz8OmgN0g=="],
 
     "diffie-hellman/bn.js": ["bn.js@4.12.3", "", {}, "sha512-fGTi3gxV/23FTYdAoUtLYp6qySe2KE3teyZitipKNRuVYcBkoP/bB3guXN/XVKUe9mxCHXnc9C4ocyz8OmgN0g=="],
-
-    "eciesjs/@noble/ciphers": ["@noble/ciphers@0.3.0", "", {}, "sha512-ldbrnOjmNRwFdXcTM6uXDcxpMIFrbzAWNnpBPp4oTJTFF0XByGD6vf45WrehZGXRQTRVV+Zm8YP+EgEf+e4cWA=="],
-
-    "eciesjs/@noble/curves": ["@noble/curves@1.4.2", "", { "dependencies": { "@noble/hashes": "1.4.0" } }, "sha512-TavHr8qycMChk8UwMld0ZDRvatedkzWfH8IiaeGCfymOP5i0hSCozz9vHOL0nkwk7HRMlFnAiKpS2jrUmSybcw=="],
 
     "ed25519-keygen/@noble/hashes": ["@noble/hashes@1.3.3", "", {}, "sha512-V7/fPHgl+jsVPXqqeOzT8egNj2iBIVt+ECeMMG8TdcnTikP3oaBtUVqpT/gYCR68aEBJSF+XbYUxStjbFMqIIA=="],
 
