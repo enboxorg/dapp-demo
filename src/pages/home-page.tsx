@@ -10,7 +10,7 @@ import { useEffect } from "react";
  * Home page: landing page with invitation to connect
  */
 export const HomePage = () => {
-  const { isConnected, previouslyConnected, connect, isConnecting } = useWeb5();
+  const { isConnected, previouslyConnected, connect, isConnecting, protocolsInitialized } = useWeb5();
 
   useEffect(() => {
     if (connect && !isConnecting && !isConnected && previouslyConnected === true) {
@@ -24,7 +24,13 @@ export const HomePage = () => {
   return (
     <div className="w-full">
       {isConnected ? (
-        <TodoList />
+        protocolsInitialized ? (
+          <TodoList />
+        ) : (
+          <div className="text-center space-y-8">
+            <Typography variant="p">Setting up protocols...</Typography>
+          </div>
+        )
       ) : (
         <div className="text-center space-y-8">
           <h1 className="text-4xl font-bold">DWA Starter</h1>

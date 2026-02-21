@@ -1,4 +1,4 @@
-import { ProfileDefinition, ConnectDefinition, ListsDefinition } from '@enbox/protocols';
+import { ConnectDefinition, ListsDefinition, ProfileDefinition, SocialGraphDefinition } from '@enbox/protocols';
 import { DwnApi } from "@enbox/api/advanced";
 
 /**
@@ -21,42 +21,49 @@ function canonicalize(obj: { [key: string]: unknown }): string {
   return JSON.stringify(sortObjKeys(obj));
 }
 
-const protocols = [ProfileDefinition, ConnectDefinition, ListsDefinition];
+// SocialGraphDefinition must be installed first because ProfileDefinition and
+// ListsDefinition both declare `uses: { social: '…/social-graph' }`.
+const dependencyProtocols = [SocialGraphDefinition, ConnectDefinition];
+const dependentProtocols  = [ProfileDefinition, ListsDefinition];
+
+async function installProtocol(
+  dwn: DwnApi,
+  did: string,
+  definition: Parameters<DwnApi['protocols']['configure']>[0]['definition'],
+  installed: Awaited<ReturnType<DwnApi['protocols']['query']>>,
+): Promise<void> {
+  const record = installed.protocols.find(
+    (record) => definition.protocol === record.definition.protocol
+  );
+
+  if (!record) {
+    console.info("installing protocol: " + definition.protocol);
+    const { protocol } = await dwn.protocols.configure({ definition });
+    try { await protocol?.send(did); } catch (e) {
+      console.log("remote push of configuration failed for " + definition.protocol, e);
+    }
+  } else if (canonicalize(record.definition) !== canonicalize(definition)) {
+    console.info("updating protocol: " + definition.protocol);
+    const { protocol } = await dwn.protocols.configure({ definition });
+    try { await protocol?.send(did); } catch (e) {
+      console.log("remote push of configuration failed for " + definition.protocol, e);
+    }
+  } else {
+    console.info("protocol already installed: " + definition.protocol);
+  }
+}
 
 export const installProtocols = async (dwn: DwnApi, did: string) => {
   const installed = await dwn.protocols.query({});
-  const configurationPromises = [];
   try {
-    for (const definition of protocols) {
-      const record = installed.protocols.find(
-        (record) => definition.protocol === record.definition.protocol
-      );
-
-      if (!record) {
-        console.info("installing protocol: " + definition.protocol);
-        configurationPromises.push(
-          dwn.protocols.configure({
-            definition,
-          })
-        );
-      } else if (canonicalize(record.definition) !== canonicalize(definition)) {
-        console.info("updating protocol: " + definition.protocol);
-        configurationPromises.push(dwn.protocols.configure({
-          definition,
-        }));
-      } else {
-        console.info("protocol already installed: " + definition.protocol);
-      }
+    // Install dependency protocols first (no `uses` composition dependencies).
+    for (const definition of dependencyProtocols) {
+      await installProtocol(dwn, did, definition, installed);
     }
 
-    const configurationResponses = await Promise.all(configurationPromises);
-    try {
-      await Promise.all(
-        configurationResponses.map(({ protocol }) => protocol?.send(did))
-      );
-    } catch (e) {
-      console.log("remote push of configuration failed", e);
-      return true;
+    // Now install protocols that compose with the ones above via `uses`.
+    for (const definition of dependentProtocols) {
+      await installProtocol(dwn, did, definition, installed);
     }
   } catch (e) {
     console.log("local install of configuration failed", e);
