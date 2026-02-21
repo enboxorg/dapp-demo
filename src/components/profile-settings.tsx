@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { Typography } from "./ui/typography";
@@ -7,10 +7,10 @@ import { drlReadProtocolJson, drlReadProtocolUrl } from "@/web5/drls";
 import { toastError, toastSuccess } from "@/lib/utils";
 import { Loader2Icon, UserIcon } from "lucide-react";
 import { Label } from "./ui/label";
-import { ProfileDefinition } from "@enbox/protocols";
+import { ProfileProtocol } from "@enbox/protocols";
 
 export const ProfileSettings = () => {
-  const { dwn, did } = useWeb5();
+  const { web5, did } = useWeb5();
   const [isLoading, setIsLoading] = useState(false);
   const [isUpdated, setIsUpdated] = useState(false);
   const [displayName, setDisplayName] = useState("");
@@ -20,7 +20,8 @@ export const ProfileSettings = () => {
   const [avatarLoadError, setAvatarLoadError] = useState<string | undefined>();
   const avatarInputRef = useRef<HTMLInputElement>(null);
 
-  const profileUri = ProfileDefinition.protocol;
+  const profile = useMemo(() => web5 ? web5.using(ProfileProtocol) : undefined, [web5]);
+  const profileUri = ProfileProtocol.definition.protocol;
 
   useEffect(() => {
     if (did) {
@@ -28,7 +29,7 @@ export const ProfileSettings = () => {
     }
   }, [did]);
 
-  if (!dwn || !did) {
+  if (!web5 || !did) {
     return <>Web5 not initialized</>;
   }
 
@@ -61,18 +62,12 @@ export const ProfileSettings = () => {
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (!profile) { return; }
     setIsLoading(true);
 
     try {
       // Query for an existing profile record to avoid creating duplicates.
-      const { records } = await dwn.records.query({
-        filter: {
-          protocol: profileUri,
-          protocolPath: "profile",
-          dataFormat: "application/json",
-        },
-      });
-
+      const { records } = await profile.records.query('profile');
       const existingRecord = records && records.length > 0 ? records[0] : undefined;
       const profileData = existingRecord
         ? { ...(await existingRecord.data.json() as Record<string, unknown>), displayName }
@@ -81,8 +76,8 @@ export const ProfileSettings = () => {
       if (existingRecord) {
         // Update the existing record instead of creating a new one.
         const { status, record: updatedRecord } = await existingRecord.update({
-          data: profileData,
-          published: true,
+          data      : profileData,
+          published : true,
         });
         if (status.code === 202) {
           setProfileRecordId(updatedRecord.id);
@@ -90,17 +85,14 @@ export const ProfileSettings = () => {
         }
       } else {
         // No existing record — create a new one.
-        const res = await dwn.records.write({
-          data: profileData,
-          published: true,
-          recipient: did,
-          dataFormat: "application/json",
-          protocol: profileUri,
-          protocolPath: "profile",
+        const { status, record } = await profile.records.write('profile', {
+          data      : profileData,
+          published : true,
+          recipient : did,
         });
-        if (res.record) {
-          setProfileRecordId(res.record.id);
-          await res.record.send();
+        if (status.code === 202 && record) {
+          setProfileRecordId(record.id);
+          await record.send();
         }
       }
 
@@ -136,13 +128,13 @@ export const ProfileSettings = () => {
   };
 
   const createAvatarImage = async (blob: Blob) => {
-    const { record, status } = await dwn.records.write({
-      data: blob,
-      published: true,
-      recipient: did,
-      dataFormat: blob.type,
-      protocol: profileUri,
-      protocolPath: "profile/avatar",
+    if (!profile) { return; }
+
+    const { record, status } = await profile.records.write('profile/avatar', {
+      data            : blob,
+      published       : true,
+      recipient       : did,
+      dataFormat      : blob.type as 'image/png' | 'image/jpeg' | 'image/gif' | 'image/webp',
       ...(profileRecordId ? { parentContextId: profileRecordId } : {}),
     });
 

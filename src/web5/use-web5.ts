@@ -15,7 +15,7 @@ export const useWeb5 = () => {
     web5Connection,
     isConnecting,
     connect,
-    dwn: (web5Connection?.web5 as any)?._dwn,
+    web5: web5Connection?.web5,
     did: web5Connection?.did,
     isConnected,
     previouslyConnected,
