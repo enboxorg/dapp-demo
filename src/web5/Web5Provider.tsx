@@ -60,7 +60,7 @@ export const Web5Provider: React.FC<{ children: React.ReactNode }> = ({
       }
       
       console.log('Installing protocols for DID:', web5Connection.did);
-      installProtocols((web5Connection.web5 as any)._dwn, web5Connection.did).then(
+      installProtocols(web5Connection.web5).then(
         (installationResult) => {
           setProtocolsInitialized(installationResult);
         }

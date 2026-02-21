@@ -10,18 +10,18 @@ import { TaskItem } from "./task-item";
 import { TaskForm } from "./task-form";
 
 export const TodoList = () => {
-  const { dwn } = useWeb5();
+  const { web5 } = useWeb5();
 
   const [tasks, setTasks] = useState<Task[]>([]);
   const [taskInput, setTaskInput] = useState<Task>({ ...BLANK_TASK });
   const [isLoading, setIsLoading] = useState(false);
 
   const todoDwnRepository = useMemo(() => {
-    if (!dwn) {
+    if (!web5) {
       return undefined;
     }
-    return new TodoDwnRepository(dwn);
-  }, [dwn]);
+    return new TodoDwnRepository(web5);
+  }, [web5]);
 
   const loadTasks = useCallback(async () => {
     if (!todoDwnRepository) {
