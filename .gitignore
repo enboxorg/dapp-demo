@@ -14,6 +14,9 @@ dev-dist
 *.local
 temp
 
+# Local AI agent instructions (not committed)
+CLAUDE.local.md
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
