@@ -13,9 +13,9 @@ import { Button } from "@/components/ui/button";
 import { useState } from "react";
 
 import "./Sidebar.css";
-import { Web5Connection } from "@/web5/Web5Connection";
+import { EnboxConnection } from "@/enbox/EnboxConnection";
 import { ModeToggle } from "@/components/mode-toggle";
-import { useWeb5 } from "@/web5";
+import { useEnbox } from "@/enbox";
 
 export const SidebarButton = () => {
   const [open, setOpen] = useState(false);
@@ -48,7 +48,7 @@ interface SidebarProps extends React.HTMLAttributes<HTMLDivElement> {
 }
 
 export const Sidebar = ({ className, onItemClick }: SidebarProps) => {
-  const { isConnected } = useWeb5();
+  const { isConnected } = useEnbox();
   return (
     <nav className={cn("pb-12 flex flex-col justify-between", className)}>
       <div className="space-y-4 py-4">
@@ -82,7 +82,7 @@ export const Sidebar = ({ className, onItemClick }: SidebarProps) => {
         </div>
       </div>
       <div className="p-4">
-        <Web5Connection connectButtonClassName={"w-full justify-between"} />
+        <EnboxConnection connectButtonClassName={"w-full justify-between"} />
       </div>
     </nav>
   );

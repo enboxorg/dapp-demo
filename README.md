@@ -1,10 +1,10 @@
 # DWA Starter React
 
-Decentralized Web App: it's a Web5 Progressive Web App.
+Decentralized Web App: it's an Enbox Progressive Web App.
 
 ## Why PWA?
 
-It's a perfect match with Web5 DWNs since a PWA can work offline and DWN has a synced local storage.
+It's a perfect match with Enbox DWNs since a PWA can work offline and DWN has a synced local storage.
 
 Aside from that, the advanced PWA capabilities such as modifying fetch requests allow us to extract the most such as displaying images with DRLs in the traditional `src` attribute.
 
@@ -38,19 +38,19 @@ Deploy the `dist` folder to the server. It's just a static PWA! Please make sure
   - `src/pages` - contains the page components
   - `src/App.tsx` - contains the main App component
   - `src/main.tsx` - contains the main entry point
-  - `src/sw.ts` - contains the service worker setup, including the new web5 `activatePolyfills` which will setup DRLs (and DWN store offline management in the future)
+  - `src/sw.ts` - contains the service worker setup, including the Enbox `activatePolyfills` which will setup DRLs (and DWN store offline management in the future)
 - Built with tailwind css and @shadcn/ui which will allow us to expand to other frameworks as well (vue, svelte, solid, etc.)
   - `src/components/ui` has the shadcn default components
-- `src/web5` folder has web5 specific functionalities that you will most likely not needed to updated on your DWA
+- `src/enbox` folder has Enbox specific functionalities that you will most likely not needed to updated on your DWA
   - except for `protocols.ts` which you should add your custom protocols and/or port other known protocols to leverage typings
 
 ## Application Functionalities
 
 The app has a standard responsive layout with a sidebar, with basic routing setup with three pages:
 
-- Home Page: it invites the user to connect to Web5 and once it's connect it presents a basic Todo List CRUD powered by DWNs
+- Home Page: it invites the user to connect to Enbox and once it's connect it presents a basic Todo List CRUD powered by DWNs
 - Settings Page: shows off protocols and the usage of DRL in an `img` tag.
-- About Page: it shows a basic info page that does not require any Web5 connection.
+- About Page: it shows a basic info page that does not require any Enbox connection.
 
 ### Home Page Tasks List
 
@@ -58,9 +58,9 @@ Just a basic tasks CRUD that allows the user to add, edit, delete and mark task 
 
 Try it yourself! Connect and then add your first tasks, edit, remove them etc.
 
-The difference is that here we are using Web5 DWNs as the data store.
+The difference is that here we are using Enbox DWNs as the data store.
 
-It uses Web5 through the `useWeb5` hook and, to simplify the component code, we wrapped the CRUD operations using the `repository` pattern, pretty much a data access layer, in the [`todo-dwn-repository.ts](./src/lib/todo-dwn-repository.ts) file.
+It uses Enbox through the `useEnbox` hook and, to simplify the component code, we wrapped the CRUD operations using the `repository` pattern, pretty much a data access layer, in the [`todo-dwn-repository.ts](./src/lib/todo-dwn-repository.ts) file.
 
 ### Settings Profile Page
 
@@ -68,7 +68,7 @@ In this page we are using direct access to the DWN protocols in the component it
 
 The goal here is to understand how to persist data using protocols (read more in our [docs here](https://developer.tbd.website/docs/web5/learn/protocols)) and read them using DRLs in the browser natively.
 
-First, we need to install the protocols schemas, the code for that can be found in the [`protocols.ts`](./src/web5/protocols.ts) file and is executed only once, when connected, if the protocol is not installed yet.
+First, we need to install the protocols schemas, the code for that can be found in the [`protocols.ts`](./src/enbox/protocols.ts) file and is executed only once, when connected, if the protocol is not installed yet.
 
 Then in this page, we read the display name and the image using DRLs, which is a browser customization in the fetch API to read protocols when the url is prefixed with `https://dweb`.
 
@@ -79,7 +79,7 @@ Now you will see that we load the display name and the avatar image from the fol
 - `https://dweb/${did}/read/protocols/${encodeURIComponent(protocolUri)}/name`
 - `https://dweb/${did}/read/protocols/${encodeURIComponent(protocolUri)}/avatar`
 
-The beauty of DWAs is that, once the Web5 SDK polyfills are active, we can read the data from the DWNs without any extra code, just by using the native browser fetch API!
+The beauty of DWAs is that, once the Enbox SDK polyfills are active, we can read the data from the DWNs without any extra code, just by using the native browser fetch API!
 
 Even further, the urls works out of the box in any browser context, including img tags within the `src` attribute. The following code just works:
 

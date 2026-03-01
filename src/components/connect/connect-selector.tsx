@@ -1,7 +1,7 @@
 import { Loader2Icon, User2Icon, Wallet2Icon, XIcon } from "lucide-react";
 import { Button } from "../ui/button"
 import { Typography } from "../ui/typography"
-import { useWeb5 } from "@/web5";
+import { useEnbox } from "@/enbox";
 import { useEffect, useState } from "react";
 import ConnectQR from "./connect-qr";
 import ConnectPin from "./connect-pin";
@@ -18,7 +18,7 @@ type ConnectState = 'init' | 'showQR' | 'showPin' | 'loading' | 'done';
 const ConnectSelector: React.FC<ConnectSelectorProps> = ({
   close,
 }) => {
-  const { connect, walletConnect } = useWeb5();
+  const { connect, walletConnect } = useEnbox();
 
   const [ state, setState ] = useState<ConnectState>('loading');
   const [ qrCode, setQrCode ] = useState('');

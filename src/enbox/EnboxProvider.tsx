@@ -1,38 +1,38 @@
 import React, { createContext, useEffect, useState } from "react";
 
-import { ConnectOptions, Web5, Web5ConnectResult } from "@enbox/api";
+import { ConnectOptions, Enbox, EnboxConnectResult } from "@enbox/api";
 import { installProtocols } from "./protocols";
 
 declare global {
   interface Window {
-    web5: Web5ConnectResult;
+    enbox: EnboxConnectResult;
   }
 }
 
-interface Web5ContextProps {
+interface EnboxContextProps {
   previouslyConnected: boolean;
   protocolsInitialized: boolean;
-  web5Connection?: Web5ConnectResult;
-  connect?: () => Promise<Web5ConnectResult>;
-  walletConnect?: (walletConnectOptions: ConnectOptions) => Promise<Web5ConnectResult>;
+  enboxConnection?: EnboxConnectResult;
+  connect?: () => Promise<EnboxConnectResult>;
+  walletConnect?: (walletConnectOptions: ConnectOptions) => Promise<EnboxConnectResult>;
   isConnecting: boolean;
 }
 
-export const Web5Context = createContext<Web5ContextProps>({
+export const EnboxContext = createContext<EnboxContextProps>({
   previouslyConnected: false,
   isConnecting: false,
   protocolsInitialized: false,
 });
 
-export const Web5Provider: React.FC<{ children: React.ReactNode }> = ({
+export const EnboxProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
 
   const [ previouslyConnected, setPreviouslyConnected ] = useState(false);
   const [protocolsInitialized, setProtocolsInitialized] = useState(false);
   const [isConnecting, setIsConnecting] = useState(false);
-  const [web5Connection, setWeb5Connection] = useState<
-    Web5ConnectResult | undefined
+  const [enboxConnection, setEnboxConnection] = useState<
+    EnboxConnectResult | undefined
   >(undefined);
 
   useEffect(() => {
@@ -52,15 +52,15 @@ export const Web5Provider: React.FC<{ children: React.ReactNode }> = ({
   }, [ setPreviouslyConnected ]);
 
   useEffect(() => {
-    if (web5Connection && !protocolsInitialized) {
+    if (enboxConnection && !protocolsInitialized) {
       // Check if we have a valid DID before installing protocols
-      if (!web5Connection.did) {
-        console.error('Web5Connection exists but DID is undefined:', web5Connection);
+      if (!enboxConnection.did) {
+        console.error('EnboxConnection exists but DID is undefined:', enboxConnection);
         return;
       }
       
-      console.log('Installing protocols for DID:', web5Connection.did);
-      installProtocols(web5Connection.web5).then(
+      console.log('Installing protocols for DID:', enboxConnection.did);
+      installProtocols(enboxConnection.enbox).then(
         (installationResult) => {
           setProtocolsInitialized(installationResult);
         }
@@ -68,21 +68,21 @@ export const Web5Provider: React.FC<{ children: React.ReactNode }> = ({
         console.error('Protocol installation error:', error);
       });
     }
-  }, [web5Connection, protocolsInitialized]);
+  }, [enboxConnection, protocolsInitialized]);
 
   const walletConnect = async (walletConnectOptions: ConnectOptions) => {
     try {
       console.log('Starting wallet connection with options:', walletConnectOptions);
-      const connection = await Web5.connect({ walletConnectOptions, sync: '15s' });
+      const connection = await Enbox.connect({ walletConnectOptions, sync: '15s' });
       console.log('Connection result:', connection);
       
       if (!connection || !connection.did) {
         throw new Error('Invalid connection result - missing did');
       }
       
-      window.web5 = connection;
+      window.enbox = connection;
       localStorage.setItem('previouslyConnected', 'true');
-      setWeb5Connection(connection);
+      setEnboxConnection(connection);
       setIsConnecting(false);
       return connection;
     } catch (error) {
@@ -96,10 +96,10 @@ export const Web5Provider: React.FC<{ children: React.ReactNode }> = ({
     setIsConnecting(true);
 
     try {
-      const connection = await Web5.connect({ sync: '15s' });
-      window.web5 = connection;
+      const connection = await Enbox.connect({ sync: '15s' });
+      window.enbox = connection;
       localStorage.setItem('previouslyConnected', 'true');
-      setWeb5Connection(connection);
+      setEnboxConnection(connection);
       setIsConnecting(false);
       return connection;
     } catch (error) {
@@ -109,17 +109,17 @@ export const Web5Provider: React.FC<{ children: React.ReactNode }> = ({
   };
 
   return (
-    <Web5Context.Provider
+    <EnboxContext.Provider
       value={{
         previouslyConnected,
         protocolsInitialized,
         walletConnect,
         connect,
-        web5Connection,
+        enboxConnection,
         isConnecting,
       }}
     >
       {children}
-    </Web5Context.Provider>
+    </EnboxContext.Provider>
   );
 };

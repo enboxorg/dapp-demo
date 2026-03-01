@@ -1,4 +1,4 @@
-import type { Web5 } from '@enbox/api';
+import type { Enbox } from '@enbox/api';
 
 import { ListsProtocol } from '@enbox/protocols';
 
@@ -25,8 +25,8 @@ export class TodoDwnRepository {
   private listRecordId: string | undefined;
   private readonly lists;
 
-  constructor(web5: Web5) {
-    this.lists = web5.using(ListsProtocol);
+  constructor(enbox: Enbox) {
+    this.lists = enbox.using(ListsProtocol);
   }
 
   /** Ensure the default "Todo" list record exists. Returns its record ID. */
