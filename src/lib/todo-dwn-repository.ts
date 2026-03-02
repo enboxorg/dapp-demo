@@ -47,7 +47,7 @@ export class TodoDwnRepository {
     }
 
     // Create the default todo list
-    const { status, record } = await this.lists.records.write('list', {
+    const { status, record } = await this.lists.records.create('list', {
       data : { name: 'Tasks', description: 'Default task list', listType: 'todo' as const },
       tags : { listType: 'todo' },
     });
@@ -82,7 +82,7 @@ export class TodoDwnRepository {
   async createTask(task: Task): Promise<void> {
     const listId = await this.ensureList();
 
-    const { status, record } = await this.lists.records.write('list/item', {
+    const { status, record } = await this.lists.records.create('list/item', {
       data            : { title: task.title, completed: task.completed },
       parentContextId : listId,
     });

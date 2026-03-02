@@ -85,7 +85,7 @@ export const ProfileSettings = () => {
         }
       } else {
         // No existing record — create a new one.
-        const { status, record } = await profile.records.write('profile', {
+        const { status, record } = await profile.records.create('profile', {
           data      : profileData,
           published : true,
           recipient : did,
@@ -130,7 +130,7 @@ export const ProfileSettings = () => {
   const createAvatarImage = async (blob: Blob) => {
     if (!profile) { return; }
 
-    const { record, status } = await profile.records.write('profile/avatar', {
+    const { record, status } = await profile.records.create('profile/avatar', {
       data            : blob,
       published       : true,
       recipient       : did,

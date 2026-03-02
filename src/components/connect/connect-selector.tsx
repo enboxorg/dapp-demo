@@ -7,6 +7,30 @@ import ConnectQR from "./connect-qr";
 import ConnectPin from "./connect-pin";
 import { toastError } from "@/lib/utils";
 import { ListsDefinition, ProfileDefinition, SocialGraphDefinition } from '@enbox/protocols';
+import type { ConnectPermissionRequest } from '@enbox/auth';
+
+type PermissionScope = ConnectPermissionRequest['permissionScopes'][number];
+
+/**
+ * Build a full {@link ConnectPermissionRequest} from a protocol definition,
+ * requesting standard record-level permissions (read, write, delete, query,
+ * subscribe) plus protocol query and message read (for sync).
+ */
+function permissionsFor(protocolDefinition: ConnectPermissionRequest['protocolDefinition']): ConnectPermissionRequest {
+  const protocol = protocolDefinition.protocol;
+  return {
+    protocolDefinition,
+    permissionScopes: [
+      { protocol, interface: 'Protocols', method: 'Query' },
+      { protocol, interface: 'Messages',  method: 'Read' },
+      { protocol, interface: 'Records',   method: 'Read' },
+      { protocol, interface: 'Records',   method: 'Write' },
+      { protocol, interface: 'Records',   method: 'Delete' },
+      { protocol, interface: 'Records',   method: 'Query' },
+      { protocol, interface: 'Records',   method: 'Subscribe' },
+    ] as PermissionScope[],
+  };
+}
 
 
 interface ConnectSelectorProps {
@@ -78,7 +102,7 @@ const ConnectSelector: React.FC<ConnectSelectorProps> = ({
         connectServerUrl: "https://enbox-dwn.fly.dev/connect",
         walletUri: "web5://connect",
         displayName: "Todo DApp",
-        permissionRequests: [{ protocolDefinition: SocialGraphDefinition }, { protocolDefinition: ProfileDefinition }, { protocolDefinition: ListsDefinition }],
+        permissionRequests: [permissionsFor(SocialGraphDefinition), permissionsFor(ProfileDefinition), permissionsFor(ListsDefinition)],
         onWalletUriReady: (text: string) => {
           console.log('Wallet URI ready:', text);
           const url = new URL(text);

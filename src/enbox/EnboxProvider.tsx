@@ -1,20 +1,23 @@
-import React, { createContext, useEffect, useState } from "react";
+import React, { createContext, useEffect, useRef, useState } from "react";
 
-import { ConnectOptions, Enbox, EnboxConnectResult } from "@enbox/api";
+import { AuthManager } from "@enbox/auth";
+import type { AuthSession, WalletConnectOptions } from "@enbox/auth";
+import { Enbox } from "@enbox/api";
 import { installProtocols } from "./protocols";
 
 declare global {
   interface Window {
-    enbox: EnboxConnectResult;
+    enbox: Enbox;
   }
 }
 
 interface EnboxContextProps {
   previouslyConnected: boolean;
   protocolsInitialized: boolean;
-  enboxConnection?: EnboxConnectResult;
-  connect?: () => Promise<EnboxConnectResult>;
-  walletConnect?: (walletConnectOptions: ConnectOptions) => Promise<EnboxConnectResult>;
+  enbox?: Enbox;
+  did?: string;
+  connect?: () => Promise<void>;
+  walletConnect?: (options: Omit<WalletConnectOptions, 'sync'>) => Promise<void>;
   isConnecting: boolean;
 }
 
@@ -27,18 +30,25 @@ export const EnboxContext = createContext<EnboxContextProps>({
 export const EnboxProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
+  const authRef = useRef<AuthManager>();
 
-  const [ previouslyConnected, setPreviouslyConnected ] = useState(false);
+  const [previouslyConnected, setPreviouslyConnected] = useState(false);
   const [protocolsInitialized, setProtocolsInitialized] = useState(false);
   const [isConnecting, setIsConnecting] = useState(false);
-  const [enboxConnection, setEnboxConnection] = useState<
-    EnboxConnectResult | undefined
-  >(undefined);
+  const [enbox, setEnbox] = useState<Enbox | undefined>(undefined);
+  const [did, setDid] = useState<string | undefined>(undefined);
+
+  // Initialize AuthManager once.
+  useEffect(() => {
+    AuthManager.create({ sync: '15s' }).then((auth) => {
+      authRef.current = auth;
+    });
+  }, []);
 
   useEffect(() => {
-    const previouslyConnected = localStorage.getItem('previouslyConnected');
-    if (previouslyConnected) {
-      setPreviouslyConnected(previouslyConnected === 'true');
+    const prev = localStorage.getItem('previouslyConnected');
+    if (prev) {
+      setPreviouslyConnected(prev === 'true');
     }
 
     const handleStorageChange = (event: StorageEvent) => {
@@ -49,18 +59,26 @@ export const EnboxProvider: React.FC<{ children: React.ReactNode }> = ({
 
     window.addEventListener('storage', handleStorageChange);
     return () => window.removeEventListener('storage', handleStorageChange);
-  }, [ setPreviouslyConnected ]);
+  }, [setPreviouslyConnected]);
+
+  /** After a successful session, wire up the Enbox API and install protocols. */
+  const onSession = (session: AuthSession) => {
+    const api = Enbox.connect({ session });
+    window.enbox = api;
+    setEnbox(api);
+    setDid(session.did);
+    localStorage.setItem('previouslyConnected', 'true');
+  };
 
   useEffect(() => {
-    if (enboxConnection && !protocolsInitialized) {
-      // Check if we have a valid DID before installing protocols
-      if (!enboxConnection.did) {
-        console.error('EnboxConnection exists but DID is undefined:', enboxConnection);
+    if (enbox && !protocolsInitialized) {
+      if (!did) {
+        console.error('Enbox connection exists but DID is undefined');
         return;
       }
-      
-      console.log('Installing protocols for DID:', enboxConnection.did);
-      installProtocols(enboxConnection.enbox).then(
+
+      console.log('Installing protocols for DID:', did);
+      installProtocols(enbox).then(
         (installationResult) => {
           setProtocolsInitialized(installationResult);
         }
@@ -68,40 +86,37 @@ export const EnboxProvider: React.FC<{ children: React.ReactNode }> = ({
         console.error('Protocol installation error:', error);
       });
     }
-  }, [enboxConnection, protocolsInitialized]);
+  }, [enbox, did, protocolsInitialized]);
 
-  const walletConnect = async (walletConnectOptions: ConnectOptions) => {
+  const walletConnect = async (options: Omit<WalletConnectOptions, 'sync'>) => {
+    const auth = authRef.current;
+    if (!auth) { throw new Error('AuthManager not initialized'); }
+
     try {
-      console.log('Starting wallet connection with options:', walletConnectOptions);
-      const connection = await Enbox.connect({ walletConnectOptions, sync: '15s' });
-      console.log('Connection result:', connection);
-      
-      if (!connection || !connection.did) {
-        throw new Error('Invalid connection result - missing did');
-      }
-      
-      window.enbox = connection;
-      localStorage.setItem('previouslyConnected', 'true');
-      setEnboxConnection(connection);
+      console.log('Starting wallet connection with options:', options);
+      const session = await auth.walletConnect(options as WalletConnectOptions);
+      console.log('Connection result: DID', session.did);
+
+      onSession(session);
       setIsConnecting(false);
-      return connection;
     } catch (error) {
       console.error('Wallet connection error:', error);
       setIsConnecting(false);
       throw error;
     }
-  }
+  };
 
   const connect = async () => {
+    const auth = authRef.current;
+    if (!auth) { throw new Error('AuthManager not initialized'); }
+
     setIsConnecting(true);
 
     try {
-      const connection = await Enbox.connect({ sync: '15s' });
-      window.enbox = connection;
-      localStorage.setItem('previouslyConnected', 'true');
-      setEnboxConnection(connection);
+      // Try restoring a previous session first, then fall back to new connect.
+      const session = await auth.restoreSession() ?? await auth.connect();
+      onSession(session);
       setIsConnecting(false);
-      return connection;
     } catch (error) {
       setIsConnecting(false);
       throw error;
@@ -115,7 +130,8 @@ export const EnboxProvider: React.FC<{ children: React.ReactNode }> = ({
         protocolsInitialized,
         walletConnect,
         connect,
-        enboxConnection,
+        enbox,
+        did,
         isConnecting,
       }}
     >
