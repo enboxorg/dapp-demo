@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-import { useWeb5 } from "@/web5";
+import { useEnbox } from "@/enbox";
 import { Typography } from "@/components/ui/typography";
 
 import { toastError, toastSuccess } from "@/lib/utils";
@@ -10,18 +10,18 @@ import { TaskItem } from "./task-item";
 import { TaskForm } from "./task-form";
 
 export const TodoList = () => {
-  const { web5 } = useWeb5();
+  const { enbox } = useEnbox();
 
   const [tasks, setTasks] = useState<Task[]>([]);
   const [taskInput, setTaskInput] = useState<Task>({ ...BLANK_TASK });
   const [isLoading, setIsLoading] = useState(false);
 
   const todoDwnRepository = useMemo(() => {
-    if (!web5) {
+    if (!enbox) {
       return undefined;
     }
-    return new TodoDwnRepository(web5);
-  }, [web5]);
+    return new TodoDwnRepository(enbox);
+  }, [enbox]);
 
   const loadTasks = useCallback(async () => {
     if (!todoDwnRepository) {
@@ -44,7 +44,7 @@ export const TodoList = () => {
   }, [todoDwnRepository, loadTasks]);
 
   if (!todoDwnRepository) {
-    return <div>Invalid Web5 connection</div>;
+    return <div>Invalid Enbox connection</div>;
   }
 
   const handleTaskSubmit = async (

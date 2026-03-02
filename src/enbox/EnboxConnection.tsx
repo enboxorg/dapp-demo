@@ -2,17 +2,17 @@ import { LogInIcon, Loader2Icon } from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
-import { useWeb5 } from "./use-web5";
+import { useEnbox } from "./use-enbox";
 import ConnectSelector from "@/components/connect/connect-selector";
 
-interface Web5ConnectionProps {
+interface EnboxConnectionProps {
   connectButtonClassName?: string;
 }
 
-export const Web5Connection = ({
+export const EnboxConnection = ({
   connectButtonClassName,
-}: Web5ConnectionProps) => {
-  const { did, isConnecting } = useWeb5();
+}: EnboxConnectionProps) => {
+  const { did, isConnecting } = useEnbox();
   const [isOpen, setIsOpen] = useState(false);
 
   const clearStorage = () => {

@@ -2,15 +2,15 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { Typography } from "./ui/typography";
-import { useWeb5 } from "@/web5";
-import { drlReadProtocolJson, drlReadProtocolUrl } from "@/web5/drls";
+import { useEnbox } from "@/enbox";
+import { drlReadProtocolJson, drlReadProtocolUrl } from "@/enbox/drls";
 import { toastError, toastSuccess } from "@/lib/utils";
 import { Loader2Icon, UserIcon } from "lucide-react";
 import { Label } from "./ui/label";
 import { ProfileProtocol } from "@enbox/protocols";
 
 export const ProfileSettings = () => {
-  const { web5, did } = useWeb5();
+  const { enbox, did } = useEnbox();
   const [isLoading, setIsLoading] = useState(false);
   const [isUpdated, setIsUpdated] = useState(false);
   const [displayName, setDisplayName] = useState("");
@@ -20,7 +20,7 @@ export const ProfileSettings = () => {
   const [avatarLoadError, setAvatarLoadError] = useState<string | undefined>();
   const avatarInputRef = useRef<HTMLInputElement>(null);
 
-  const profile = useMemo(() => web5 ? web5.using(ProfileProtocol) : undefined, [web5]);
+  const profile = useMemo(() => enbox ? enbox.using(ProfileProtocol) : undefined, [enbox]);
   const profileUri = ProfileProtocol.definition.protocol;
 
   useEffect(() => {
@@ -29,8 +29,8 @@ export const ProfileSettings = () => {
     }
   }, [did]);
 
-  if (!web5 || !did) {
-    return <>Web5 not initialized</>;
+  if (!enbox || !did) {
+    return <>Enbox not initialized</>;
   }
 
   const loadProfile = async () => {
@@ -85,7 +85,7 @@ export const ProfileSettings = () => {
         }
       } else {
         // No existing record — create a new one.
-        const { status, record } = await profile.records.write('profile', {
+        const { status, record } = await profile.records.create('profile', {
           data      : profileData,
           published : true,
           recipient : did,
@@ -130,7 +130,7 @@ export const ProfileSettings = () => {
   const createAvatarImage = async (blob: Blob) => {
     if (!profile) { return; }
 
-    const { record, status } = await profile.records.write('profile/avatar', {
+    const { record, status } = await profile.records.create('profile/avatar', {
       data            : blob,
       published       : true,
       recipient       : did,

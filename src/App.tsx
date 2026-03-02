@@ -8,14 +8,14 @@ import { AboutPage } from "@/pages/about-page";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
-import { Web5Provider } from "@/web5/Web5Provider";
+import { EnboxProvider } from "@/enbox/EnboxProvider";
 
 export const App = () => {
   const isDesktop = useMediaQuery("(min-width: 768px)");
   return (
     <Router>
       <ThemeProvider defaultTheme="dark" storageKey="vite-ui-theme">
-        <Web5Provider>
+        <EnboxProvider>
           <div className="flex md:min-h-screen">
             {isDesktop && <Sidebar className="min-h-screen fixed w-64" />}
             <div className={`p-4 w-full ${isDesktop ? "ml-64" : ""}`}>
@@ -29,7 +29,7 @@ export const App = () => {
             <PWABadge />
             <Toaster />
           </div>
-        </Web5Provider>
+        </EnboxProvider>
       </ThemeProvider>
     </Router>
   );

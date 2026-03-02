@@ -1,4 +1,4 @@
-import type { Web5 } from '@enbox/api';
+import type { Enbox } from '@enbox/api';
 
 import { ListsProtocol } from '@enbox/protocols';
 
@@ -25,8 +25,8 @@ export class TodoDwnRepository {
   private listRecordId: string | undefined;
   private readonly lists;
 
-  constructor(web5: Web5) {
-    this.lists = web5.using(ListsProtocol);
+  constructor(enbox: Enbox) {
+    this.lists = enbox.using(ListsProtocol);
   }
 
   /** Ensure the default "Todo" list record exists. Returns its record ID. */
@@ -47,7 +47,7 @@ export class TodoDwnRepository {
     }
 
     // Create the default todo list
-    const { status, record } = await this.lists.records.write('list', {
+    const { status, record } = await this.lists.records.create('list', {
       data : { name: 'Tasks', description: 'Default task list', listType: 'todo' as const },
       tags : { listType: 'todo' },
     });
@@ -82,7 +82,7 @@ export class TodoDwnRepository {
   async createTask(task: Task): Promise<void> {
     const listId = await this.ensureList();
 
-    const { status, record } = await this.lists.records.write('list/item', {
+    const { status, record } = await this.lists.records.create('list/item', {
       data            : { title: task.title, completed: task.completed },
       parentContextId : listId,
     });
