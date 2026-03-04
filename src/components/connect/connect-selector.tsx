@@ -100,7 +100,7 @@ const ConnectSelector: React.FC<ConnectSelectorProps> = ({
       console.log('Starting wallet connection...');
       const result = await walletConnect({
         connectServerUrl: "https://enbox-dwn.fly.dev/connect",
-        walletUri: "web5://connect",
+        walletUri: "enbox://connect",
         displayName: "Todo DApp",
         permissionRequests: [permissionsFor(SocialGraphDefinition), permissionsFor(ProfileDefinition), permissionsFor(ListsDefinition)],
         onWalletUriReady: (text: string) => {
