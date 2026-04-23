@@ -1,9 +1,10 @@
-import { LogInIcon, Loader2Icon } from "lucide-react";
+import { LogInIcon, Loader2Icon, PowerIcon } from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { useEnbox } from "./use-enbox";
 import ConnectSelector from "@/components/connect/connect-selector";
+import { toastError } from "@/lib/utils";
 
 interface EnboxConnectionProps {
   connectButtonClassName?: string;
@@ -11,60 +12,76 @@ interface EnboxConnectionProps {
 
 export const EnboxConnection = ({
   connectButtonClassName,
-}: EnboxConnectionProps) => {
-  const { did, isConnecting } = useEnbox();
+}: EnboxConnectionProps): JSX.Element => {
+  const { did, isConnecting, disconnect } = useEnbox();
   const [isOpen, setIsOpen] = useState(false);
+  const [isDisconnecting, setIsDisconnecting] = useState(false);
 
-  const clearStorage = () => {
-    // Clear localStorage
-    localStorage.clear();
-
-    // Clear IndexedDB
-    indexedDB.databases().then(dbs => {
-      dbs.forEach(db => {
-        indexedDB.deleteDatabase(db.name!);
-      });
-    });
-
-    window.location.reload();
-  }
+  const handleDisconnect = async (): Promise<void> => {
+    if (!disconnect) {
+      return;
+    }
+    setIsDisconnecting(true);
+    try {
+      await disconnect();
+    } catch (error) {
+      toastError('Disconnect failed', error);
+    } finally {
+      setIsDisconnecting(false);
+    }
+  };
 
   if (did) {
-    return <div>
-      <div>Hi, {did.substring(0, 16)}...!</div>
-      <Button variant="outline" onClick={clearStorage}>Disconnect</Button>
-    </div>;
-  } else {
     return (
-      <>
+      <div className="flex flex-col gap-2">
+        <div
+          className="text-xs break-all font-mono rounded bg-muted p-2 text-muted-foreground"
+          data-testid="connected-did"
+          title={did}
+        >
+          {did}
+        </div>
         <Button
           variant="outline"
-          className={connectButtonClassName}
-          disabled={isConnecting}
-          onClick={() => setIsOpen(true)}
+          onClick={handleDisconnect}
+          disabled={isDisconnecting}
+          data-testid="disconnect-button"
         >
-          {isConnecting ? (
-            <>
-              Connecting <Loader2Icon className="ml-2 h-4 w-4 animate-spin" />
-            </>
+          {isDisconnecting ? (
+            <>Disconnecting <Loader2Icon className="ml-2 h-4 w-4 animate-spin" /></>
           ) : (
-            <>
-              Connect <LogInIcon className="ml-2 h-4 w-4" />
-            </>
+            <>Disconnect <PowerIcon className="ml-2 h-4 w-4" /></>
           )}
         </Button>
-
-        {isOpen && <ConnectionOption setIsOpen={setIsOpen} />}
-      </>
+      </div>
     );
   }
-};
 
-const ConnectionOption = ({ setIsOpen }: { setIsOpen: (isOpen:boolean) => void}) => {
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center">
-    <ConnectSelector
-      close={() => setIsOpen(false)}
-    />
-  </div>)
-}
+    <>
+      <Button
+        variant="outline"
+        className={connectButtonClassName}
+        disabled={isConnecting}
+        onClick={() => setIsOpen(true)}
+        data-testid="connect-cta"
+      >
+        {isConnecting ? (
+          <>
+            Connecting <Loader2Icon className="ml-2 h-4 w-4 animate-spin" />
+          </>
+        ) : (
+          <>
+            Connect <LogInIcon className="ml-2 h-4 w-4" />
+          </>
+        )}
+      </Button>
+
+      {isOpen && (
+        <div className="fixed inset-0 z-50 bg-black bg-opacity-60 flex items-center justify-center p-4">
+          <ConnectSelector close={() => setIsOpen(false)} />
+        </div>
+      )}
+    </>
+  );
+};
