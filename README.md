@@ -1,125 +1,119 @@
-# DWA Starter React
+# Enbox DApp Demo
 
-Decentralized Web App: it's an Enbox Progressive Web App.
+A research-preview Decentralized Web App built on the Enbox SDK stack.
+It exercises the full onboarding flow against the hosted Enbox DWN on
+Fly.io, including typed protocols, cross-protocol composition, and
+delegated grants.
 
-## Why PWA?
-
-It's a perfect match with Enbox DWNs since a PWA can work offline and DWN has a synced local storage.
-
-Aside from that, the advanced PWA capabilities such as modifying fetch requests allow us to extract the most such as displaying images with DRLs in the traditional `src` attribute.
-
-## Running Instructions
-
-### Running Development Environment Locally
+## Quick start
 
 Requirements:
 
-- node v20.x (`nvm use 20`)
-- pnpm v9 (`npm i -g pnpm`)
-- docker (to run a local DWN server)
+- [Bun](https://bun.sh) >= 1.0 (`curl -fsSL https://bun.sh/install | bash`)
 
 ```sh
-pnpm i
-docker compose up -d
-pnpm dev
+bun install
+bun dev
+# → Vite serves the app on http://localhost:5173
 ```
 
-### Building App
+Then:
+
+1. Open [http://localhost:5173](http://localhost:5173).
+2. Click **Connect** and choose **Create a new identity**.
+3. Supply a **strong password** (≥12 characters) — the demo intentionally
+   does NOT use the old `INSECURE_DEFAULT_PASSWORD` fallback.
+4. Write down the 12-word BIP-39 recovery phrase when prompted.
+5. The demo registers your DID against
+   [`https://enbox-dwn.fly.dev`](https://enbox-dwn.fly.dev) via
+   `provider-auth-v0`; you should see the DWN calls succeed in the
+   Network tab.
+
+## Scenarios
+
+- **Home** — classic todos CRUD backed by the `Lists` protocol, with
+  live local↔remote DWN sync.
+- **Notes + Tags** — cross-protocol composition demo. Two protocols
+  (`demo-notes` and `demo-tags`) linked via `uses` + `$ref`. Create a
+  note, attach tags, then **prune** the note and observe the tags
+  survive the cascade. This exercises the fix for
+  [`#298`](https://github.com/enboxorg/enbox/issues/298).
+- **Grants** — generate a second identity (the "delegate"), issue a
+  `PermissionsGrant` authorizing delegated writes in the grants demo
+  protocol, perform a delegated write, revoke the grant, and observe
+  subsequent writes get rejected.
+- **Settings / About** — surfaces the exact installed `@enbox/*`
+  package versions, the default hosted DWN endpoint, and the sync
+  interval the app is running with.
+
+## Disconnect / reset
+
+The in-app **Disconnect** button calls
+`AuthManager.disconnect({ clearStorage: true })` and additionally wipes
+`localStorage` and every `IndexedDB` database the app owns, then
+triggers a hard reload. A subsequent visit lands on the Connect CTA
+with no residual session state.
+
+## Known limitations
+
+> **Multi-party encrypted contexts may silently fail.**
+> Context-key delivery to peers uses a fire-and-forget path that only
+> logs a warning on failure — a peer may never be able to decrypt
+> records in an encrypted context while the app appears successful.
+> **This demo does not rely on multi-recipient encrypted flows.** If
+> you build on this code path, track
+> [`enbox/enbox#110`](https://github.com/enboxorg/enbox/issues/110).
+
+Other constraints to be aware of for the research-preview build:
+
+- The hosted Fly DWN accepts new tenants freely and does not currently
+  garbage-collect test tenants. Keep the number of test registrations
+  reasonable.
+- Sync interval is set to `15s` (poll mode). Local→remote round-trip
+  may take up to ~30s end-to-end under normal conditions.
+
+## Hosted DWN endpoint
+
+The demo defaults to the research-preview hosted DWN at
+`https://enbox-dwn.fly.dev`. To confirm the server is reachable:
 
 ```sh
-pnpm build
+curl -fsS https://enbox-dwn.fly.dev/info | jq .
 ```
 
-Deploy the `dist` folder to the server. It's just a static PWA! Please make sure all the settings are optimized for production, including your application descriptions, icons, service workers, polyfills and configurations (ie. check vite-pwa eslint recommendations below).
+## Application structure
 
-## Application Structure
+- `src/App.tsx` — shell, routing, global error banner, recovery-phrase modal.
+- `src/main.tsx` — React entrypoint.
+- `src/enbox/EnboxProvider.tsx` — wires up `AuthManager` + `Enbox`,
+  handles connect / restoreSession / disconnect, surfaces recovery
+  phrase + errors to the UI.
+- `src/enbox/protocols.ts` — installs built-in and demo protocols.
+- `src/enbox/notes-tags-protocols.ts` — `demo-notes` (protocol A) +
+  `demo-tags` (protocol B, uses+$ref into notes) for the cross-
+  protocol scenario.
+- `src/enbox/grants-protocol.ts` — `demo-grants` for the delegation
+  scenario.
+- `src/pages/notes-tags-page.tsx` — UI that walks through the
+  cross-protocol composition + prune cascade.
+- `src/pages/grants-page.tsx` — UI that walks through
+  generate-delegate → issue-grant → delegate-write → revoke → blocked-
+  write.
+- `src/components/recovery-phrase-modal.tsx` — 12-word phrase
+  disclosure modal.
+- `src/components/error-banner.tsx` — persistent top-of-app error
+  banner for connect/sync failures.
+- `src/components/version-panel.tsx` — authoritative build info table.
 
-- It's just a **Traditional React Application** with a PWA on top using `vite-pwa`
-  - `src/pages` - contains the page components
-  - `src/App.tsx` - contains the main App component
-  - `src/main.tsx` - contains the main entry point
-  - `src/sw.ts` - contains the service worker setup, including the Enbox `activatePolyfills` which will setup DRLs (and DWN store offline management in the future)
-- Built with tailwind css and @shadcn/ui which will allow us to expand to other frameworks as well (vue, svelte, solid, etc.)
-  - `src/components/ui` has the shadcn default components
-- `src/enbox` folder has Enbox specific functionalities that you will most likely not needed to updated on your DWA
-  - except for `protocols.ts` which you should add your custom protocols and/or port other known protocols to leverage typings
+## Build
 
-## Application Functionalities
-
-The app has a standard responsive layout with a sidebar, with basic routing setup with three pages:
-
-- Home Page: it invites the user to connect to Enbox and once it's connect it presents a basic Todo List CRUD powered by DWNs
-- Settings Page: shows off protocols and the usage of DRL in an `img` tag.
-- About Page: it shows a basic info page that does not require any Enbox connection.
-
-### Home Page Tasks List
-
-Just a basic tasks CRUD that allows the user to add, edit, delete and mark task as done. Pretty standard example across many frameworks.
-
-Try it yourself! Connect and then add your first tasks, edit, remove them etc.
-
-The difference is that here we are using Enbox DWNs as the data store.
-
-It uses Enbox through the `useEnbox` hook and, to simplify the component code, we wrapped the CRUD operations using the `repository` pattern, pretty much a data access layer, in the [`todo-dwn-repository.ts](./src/lib/todo-dwn-repository.ts) file.
-
-### Settings Profile Page
-
-In this page we are using direct access to the DWN protocols in the component itself, just to have more inline code to read.
-
-The goal here is to understand how to persist data using protocols (read more in our [docs here](https://developer.tbd.website/docs/web5/learn/protocols)) and read them using DRLs in the browser natively.
-
-First, we need to install the protocols schemas, the code for that can be found in the [`protocols.ts`](./src/enbox/protocols.ts) file and is executed only once, when connected, if the protocol is not installed yet.
-
-Then in this page, we read the display name and the image using DRLs, which is a browser customization in the fetch API to read protocols when the url is prefixed with `https://dweb`.
-
-First the page will be blank and you will see 404 network errors. Thats because we tried to fetch from the DWN protocol without any data. Try to change the display name and upload an image in the form. Then refresh the page.
-
-Now you will see that we load the display name and the avatar image from the following urls:
-
-- `https://dweb/${did}/read/protocols/${encodeURIComponent(protocolUri)}/name`
-- `https://dweb/${did}/read/protocols/${encodeURIComponent(protocolUri)}/avatar`
-
-The beauty of DWAs is that, once the Enbox SDK polyfills are active, we can read the data from the DWNs without any extra code, just by using the native browser fetch API!
-
-Even further, the urls works out of the box in any browser context, including img tags within the `src` attribute. The following code just works:
-
-```tsx
-<img src="https://dweb/${did}/read/protocols/${encodeURIComponent(protocolUri)}/avatar" />
+```sh
+bun run build
 ```
 
-Check the [`<ProfileSettings />`](./src/components/profile-settings.tsx#L147) component, to see how the avatar image is being handled (ignoring the conditional noise to handle the image file upload input).
+The output is a static PWA under `dist/`, suitable for any static
+hosting provider.
 
-## React + Vite-PWA
+## License
 
-This repo was created with vite-pwa, check the default instructions below.
-
-### Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type aware lint rules:
-
-- Configure the top-level `parserOptions` property like this:
-
-```js
-export default {
-  // other rules...
-  parserOptions: {
-    ecmaVersion: "latest",
-    sourceType: "module",
-    project: ["./tsconfig.json", "./tsconfig.node.json"],
-    tsconfigRootDir: __dirname,
-  },
-};
-```
-
-- Replace `plugin:@typescript-eslint/recommended` to `plugin:@typescript-eslint/recommended-type-checked` or `plugin:@typescript-eslint/strict-type-checked`
-- Optionally add `plugin:@typescript-eslint/stylistic-type-checked`
-- Install [eslint-plugin-react](https://github.com/jsx-eslint/eslint-plugin-react) and add `plugin:react/recommended` & `plugin:react/jsx-runtime` to the `extends` list
-
-## Project Resources
-
-| Resource                                   | Description                                                                   |
-| ------------------------------------------ | ----------------------------------------------------------------------------- |
-| [CODEOWNERS](./CODEOWNERS)                 | Outlines the project lead(s)                                                  |
-| [CODE_OF_CONDUCT.md](./CODE_OF_CONDUCT.md) | Expected behavior for project contributors, promoting a welcoming environment |
-| [CONTRIBUTING.md](./CONTRIBUTING.md)       | Developer guide to build, test, run, access CI, chat, discuss, file issues    |
-| [LICENSE](./LICENSE)                       | Apache License, Version 2.0                                                   |
+Apache-2.0 — see [LICENSE](./LICENSE).
