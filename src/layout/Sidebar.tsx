@@ -5,6 +5,8 @@ import {
   XIcon,
   SettingsIcon,
   LifeBuoyIcon,
+  TagsIcon,
+  KeyIcon,
   LucideIcon,
 } from "lucide-react";
 
@@ -65,12 +67,26 @@ export const Sidebar = ({ className, onItemClick }: SidebarProps) => {
               path="/"
             />
             {isConnected && (
-              <SidebarMenuItem
-                onItemClick={onItemClick}
-                icon={SettingsIcon}
-                label="Settings"
-                path="/settings"
-              />
+              <>
+                <SidebarMenuItem
+                  onItemClick={onItemClick}
+                  icon={TagsIcon}
+                  label="Notes + Tags"
+                  path="/notes-tags"
+                />
+                <SidebarMenuItem
+                  onItemClick={onItemClick}
+                  icon={KeyIcon}
+                  label="Grants"
+                  path="/grants"
+                />
+                <SidebarMenuItem
+                  onItemClick={onItemClick}
+                  icon={SettingsIcon}
+                  label="Settings"
+                  path="/settings"
+                />
+              </>
             )}
             <SidebarMenuItem
               onItemClick={onItemClick}
