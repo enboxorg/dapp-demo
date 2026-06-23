@@ -385,6 +385,8 @@ function getErrorMessage(error: unknown) {
 function isTargetProtocolUnavailable(error: unknown) {
   const message = getErrorMessage(error).toLowerCase();
   return message.includes("protocolauthorizationprotocolnotfound")
+    || message.includes("protocolauthorizationinvalidtype")
+    || message.includes("record with type shareevent not allowed")
     || message.includes("protocolsconfigurecomposedprotocolnotinstalled")
     || message.includes("unable to find protocol definition")
     || message.includes("protocol definition")
@@ -393,7 +395,7 @@ function isTargetProtocolUnavailable(error: unknown) {
 
 function targetProtocolUnavailableError(targetDid: string) {
   return new Error(
-    `${targetDid} cannot receive Focus Board share requests yet. Ask them to connect to this app once so its DWN installs the Focus Board protocol.`,
+    `${targetDid} cannot receive Focus Board share updates yet. Ask them to connect or reconnect to this app so its DWN installs the latest Focus Board protocol.`,
   );
 }
 

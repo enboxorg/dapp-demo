@@ -16,9 +16,13 @@ type ConfigureStatus = {
   detail: string;
 };
 
+type InstalledProtocol = {
+  definition?: unknown;
+};
+
 export type ConfigurableProtocol = {
   protocol: string;
-  configure: () => Promise<{ status: ConfigureStatus }>;
+  configure: () => Promise<{ status: ConfigureStatus; protocol?: InstalledProtocol }>;
 };
 
 const isSuccessfulConfigureStatus = (status: ConfigureStatus) =>
@@ -34,6 +38,61 @@ function protocolInstallationFailure(
     statusDetail: status.detail,
     cause: status,
     message: `${protocol}: ${status.detail}`,
+  });
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function installedFocusBoardDefinitionTypes(definition: unknown) {
+  if (!isRecord(definition) || !isRecord(definition.types)) {
+    return [];
+  }
+  return Object.keys(definition.types).sort();
+}
+
+const REQUIRED_SHARE_EVENT_STATUSES = ["pending", "accepted", "removed", "revoked", "deleted"] as const;
+
+export function installedFocusBoardDefinitionSupportsLifecycle(definition: unknown) {
+  if (!isRecord(definition) || !isRecord(definition.types) || !isRecord(definition.structure)) {
+    return false;
+  }
+
+  if (!isRecord(definition.types.shareEvent) || !isRecord(definition.structure.shareEvent)) {
+    return false;
+  }
+
+  const shareEventTags = definition.structure.shareEvent.$tags;
+  if (!isRecord(shareEventTags) || !isRecord(shareEventTags.status)) {
+    return false;
+  }
+
+  const statusTag = shareEventTags.status;
+  const statusEnum = statusTag.enum;
+  if (!Array.isArray(statusEnum)) {
+    return false;
+  }
+
+  return REQUIRED_SHARE_EVENT_STATUSES.every((status) => (
+    statusEnum.includes(status)
+  ));
+}
+
+function focusBoardLifecycleUnavailableFailure(definition: unknown) {
+  const installedTypes = installedFocusBoardDefinitionTypes(definition);
+  const statusDetail = installedTypes.length > 0
+    ? `Installed types: ${installedTypes.join(", ")}`
+    : "No installed type map was returned";
+
+  return new ProtocolInstallationError({
+    protocol: FocusBoardDefinition.protocol,
+    statusCode: 422,
+    statusDetail,
+    cause: definition,
+    message:
+      "The connected identity's Focus Board protocol is missing share lifecycle support. " +
+      `${statusDetail}. Disconnect and reconnect with the latest wallet approval, then try again.`,
   });
 }
 
@@ -89,10 +148,30 @@ export const installDelegateFocusBoardProtocolEffect = Effect.fn("EnboxProtocols
   if (!delegateDid) {
     return yield* Effect.fail(new Error("Delegate DID unavailable for delegated protocol setup"));
   }
-  void enbox;
-  yield* logInfo("delegate protocol uses wallet-approved grants", {
+
+  const focus = enbox.using(FocusBoardProtocol) as ConfigurableProtocol;
+  const { status, protocol } = yield* withNetworkPolicy(
+    `protocol.delegateReady:${FocusBoardDefinition.protocol}`,
+    Effect.tryPromise({
+      try: () => focus.configure(),
+      catch: sdkError(`protocol.delegateReady:${FocusBoardDefinition.protocol}`),
+    }),
+    () => sdkError(`protocol.delegateReady:${FocusBoardDefinition.protocol}`)(new Error("Protocol readiness check timed out")),
+  );
+
+  if (!isSuccessfulConfigureStatus(status)) {
+    return yield* Effect.fail(protocolInstallationFailure(FocusBoardDefinition.protocol, status));
+  }
+
+  if (!installedFocusBoardDefinitionSupportsLifecycle(protocol?.definition)) {
+    return yield* Effect.fail(focusBoardLifecycleUnavailableFailure(protocol?.definition));
+  }
+
+  yield* logInfo("delegate protocol ready", {
     protocol: FocusBoardDefinition.protocol,
     delegateDid,
+    statusCode: status.code,
+    statusDetail: status.detail,
   });
 });
 
@@ -114,7 +193,8 @@ export const ensureProtocolsReadyEffect = Effect.fn("EnboxProtocols.ensureReady"
   delegateDid?: string,
 ) {
   if (delegateDid) {
-    return yield* installDelegateProtocolsEffect(enbox, delegateDid);
+    yield* installDelegateFocusBoardProtocolEffect(enbox, delegateDid);
+    return true;
   }
 
   return yield* installProtocolsEffect(enbox);

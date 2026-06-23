@@ -52,6 +52,9 @@ describe("enbox effect errors", () => {
     expect(getUserFacingErrorMessage(new Error(
       "ProtocolsConfigureComposedProtocolNotInstalled: composed protocol is not installed",
     ))).toMatch(/target identity does not have the required protocols/);
+    expect(getUserFacingErrorMessage(new Error(
+      "ProtocolAuthorizationInvalidType: record with type shareEvent not allowed in protocol",
+    ))).toMatch(/missing share lifecycle support/);
   });
 
   it("classifies expired or revoked connect grants as reconnect-required", () => {

@@ -4,10 +4,12 @@ import { runEnboxPromise } from "../effect/runtime";
 import {
   configureProtocolEffect,
   ensureProtocolsReadyEffect,
+  installedFocusBoardDefinitionSupportsLifecycle,
   installDelegateFocusBoardProtocolEffect,
   installProtocolsEffect,
   type ConfigurableProtocol,
 } from "../protocols";
+import { FocusBoardDefinition } from "../focus-board-protocol";
 
 describe("protocol effects", () => {
   beforeEach(() => {
@@ -68,13 +70,71 @@ describe("protocol effects", () => {
     expect(console.error).not.toHaveBeenCalled();
   });
 
-  it("does not configure protocols after delegated wallet connect", async () => {
-    const enbox = { using: vi.fn() };
+  it("imports and validates wallet-owned focus board protocol after delegated wallet connect", async () => {
+    const focusProtocol = {
+      protocol: FocusBoardDefinition.protocol,
+      configure: vi.fn().mockResolvedValue({
+        status: { code: 200, detail: "OK" },
+        protocol: { definition: FocusBoardDefinition },
+      }),
+    };
+    const enbox = { using: vi.fn(() => focusProtocol) };
 
     await expect(runEnboxPromise(
       ensureProtocolsReadyEffect(enbox as never, "did:example:delegate"),
     )).resolves.toBe(true);
-    expect(enbox.using).not.toHaveBeenCalled();
+    expect(enbox.using).toHaveBeenCalledOnce();
+    expect(focusProtocol.configure).toHaveBeenCalledOnce();
+  });
+
+  it("fails delegated setup when the installed focus board definition is stale", async () => {
+    const staleDefinition = {
+      ...FocusBoardDefinition,
+      types: {
+        board: FocusBoardDefinition.types.board,
+      },
+      structure: {
+        board: FocusBoardDefinition.structure.board,
+      },
+    };
+    const focusProtocol = {
+      protocol: FocusBoardDefinition.protocol,
+      configure: vi.fn().mockResolvedValue({
+        status: { code: 200, detail: "OK" },
+        protocol: { definition: staleDefinition },
+      }),
+    };
+    const enbox = { using: vi.fn(() => focusProtocol) };
+
+    await expect(runEnboxPromise(
+      ensureProtocolsReadyEffect(enbox as never, "did:example:delegate"),
+    )).rejects.toMatchObject({
+      _tag: "ProtocolInstallationError",
+      protocol: FocusBoardDefinition.protocol,
+      statusCode: 422,
+      message: expect.stringContaining("missing share lifecycle support"),
+    });
+  });
+
+  it("detects focus board lifecycle support from the installed definition", () => {
+    expect(installedFocusBoardDefinitionSupportsLifecycle(FocusBoardDefinition)).toBe(true);
+    expect(installedFocusBoardDefinitionSupportsLifecycle({
+      ...FocusBoardDefinition,
+      types: { board: FocusBoardDefinition.types.board },
+    })).toBe(false);
+    expect(installedFocusBoardDefinitionSupportsLifecycle({
+      ...FocusBoardDefinition,
+      structure: {
+        ...FocusBoardDefinition.structure,
+        shareEvent: {
+          ...FocusBoardDefinition.structure.shareEvent,
+          $tags: {
+            ...FocusBoardDefinition.structure.shareEvent.$tags,
+            status: { type: "string", enum: ["pending", "accepted"] },
+          },
+        },
+      },
+    })).toBe(false);
   });
 
   it("fails delegated setup when delegate DID is unavailable", async () => {

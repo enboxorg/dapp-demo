@@ -51,6 +51,10 @@ export function getUserFacingErrorMessage(error: unknown): string {
     return "The target identity does not have the required protocols installed yet. Ask them to open this app and connect once, then try again.";
   }
 
+  if (/ProtocolAuthorizationInvalidType|record with type shareEvent not allowed/i.test(text) && /shareEvent/i.test(text)) {
+    return "The connected identity's Focus Board protocol is missing share lifecycle support. Disconnect and reconnect with the latest wallet approval, then try again.";
+  }
+
   if (/MessageStoreUpdateMessageAndIndexesMessageNotFound|no message found/i.test(text)) {
     return "That record was already removed or is no longer available. Refresh the board and try again.";
   }
@@ -128,7 +132,8 @@ export type EnboxSdkOperation =
   | "providerAuth.errorText"
   | "providerAuth.fetch"
   | "providerAuth.response.json"
-  | `protocol.configure:${string}`;
+  | `protocol.configure:${string}`
+  | `protocol.delegateReady:${string}`;
 
 export type EnboxStorageOperation =
   | "clipboard.writeText"
