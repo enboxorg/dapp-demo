@@ -12,13 +12,13 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "@enbox/agent": "0.8.5",
-    "@enbox/api": "0.6.43",
-    "@enbox/auth": "0.6.51",
-    "@enbox/browser": "0.3.29",
+    "@enbox/agent": "0.8.6",
+    "@enbox/api": "0.6.44",
+    "@enbox/auth": "0.6.52",
+    "@enbox/browser": "0.3.30",
     "@enbox/common": "0.1.1",
     "@enbox/dwn-sdk-js": "0.4.4",
-    "@enbox/protocols": "0.2.70",
+    "@enbox/protocols": "0.2.71",
     "@radix-ui/react-checkbox": "^1.1.1",
     "@radix-ui/react-collapsible": "^1.1.0",
     "@radix-ui/react-dropdown-menu": "^2.1.1",
