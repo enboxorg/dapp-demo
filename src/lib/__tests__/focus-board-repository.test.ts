@@ -352,7 +352,7 @@ describe("FocusBoardRepository effects", () => {
     ]);
   });
 
-  it("accepts share requests by importing the requested board", async () => {
+  it("imports shared boards without receipt metadata", async () => {
     const importedRecord = record({
       ownerDid: "did:example:owner",
       boardId: board.id,
@@ -372,6 +372,31 @@ describe("FocusBoardRepository effects", () => {
       },
     };
     const repository = repositoryWithProtocols(focus);
+
+    const imported = await runEnboxPromise(repository.importSharedBoardEffect("did:example:owner", board.id, {
+      boardContextId: board.contextId,
+      name: board.name,
+      description: board.description,
+    }));
+
+    expect(focus.records.create).toHaveBeenCalledWith("importedBoard", {
+      data: expect.objectContaining({
+        ownerDid: "did:example:owner",
+        boardId: board.id,
+        boardContextId: board.contextId,
+        name: board.name,
+        description: board.description,
+      }),
+      tags: { ownerDid: "did:example:owner", boardId: board.id },
+    });
+    expect(importedRecord.send).toHaveBeenCalledOnce();
+    expect(imported).toMatchObject({ ownerDid: "did:example:owner", boardId: board.id });
+  });
+
+  it("rejects share requests that cannot notify the owner", async () => {
+    const repository = repositoryWithProtocols({ records: {} }, {}, {}, {
+      connectedDid: "did:example:alice",
+    });
     const request: FocusShareRequest = {
       id: "request-record",
       contextId: "request-context",
@@ -386,20 +411,11 @@ describe("FocusBoardRepository effects", () => {
       createdAt: "2026-06-21T00:00:00.000Z",
     };
 
-    const imported = await runEnboxPromise(repository.acceptShareRequestEffect(request));
-
-    expect(focus.records.create).toHaveBeenCalledWith("importedBoard", {
-      data: expect.objectContaining({
-        ownerDid: "did:example:owner",
-        boardId: board.id,
-        boardContextId: board.contextId,
-        name: board.name,
-        description: board.description,
-      }),
-      tags: { ownerDid: "did:example:owner", boardId: board.id },
+    await expect(runEnboxPromise(repository.acceptShareRequestEffect(request))).rejects.toMatchObject({
+      _tag: "FocusBoardRepositoryError",
+      operation: "focusBoard.acceptShareRequest",
+      message: "This share request is missing status tracking data. Ask the owner to send a new share request.",
     });
-    expect(importedRecord.send).toHaveBeenCalledOnce();
-    expect(imported).toMatchObject({ ownerDid: "did:example:owner", boardId: board.id });
   });
 
   it("notifies the owner when a share request is accepted", async () => {
@@ -488,6 +504,68 @@ describe("FocusBoardRepository effects", () => {
     expect(receiptRecord.send).toHaveBeenCalledWith("did:example:owner");
   });
 
+  it("fails share request acceptance when the owner receipt cannot be delivered", async () => {
+    const importedRecord = record({
+      ownerDid: "did:example:owner",
+      boardId: board.id,
+      boardContextId: board.contextId,
+      shareId: "share-record",
+      shareContextId: "board-context/share-record",
+      name: board.name,
+      description: board.description,
+      importedAt: "2026-06-21T00:00:00.000Z",
+      lastViewedAt: "2026-06-21T00:00:00.000Z",
+    });
+    const receiptRecord = record({
+      ownerDid: "did:example:owner",
+      recipientDid: "did:example:alice",
+      boardId: board.id,
+      boardContextId: board.contextId,
+      shareId: "share-record",
+      status: "accepted",
+      acceptedAt: "2026-06-21T00:00:00.000Z",
+      updatedAt: "2026-06-21T00:00:00.000Z",
+    }, {
+      send: vi.fn().mockRejectedValue(new Error("owner DWN unavailable")),
+    });
+    const focus = {
+      records: {
+        query: vi.fn()
+          .mockResolvedValueOnce({ records: [] })
+          .mockResolvedValueOnce({ records: [] })
+          .mockResolvedValueOnce({ records: [] }),
+        create: vi.fn()
+          .mockResolvedValueOnce({ ...status(202, "Accepted"), record: importedRecord })
+          .mockResolvedValueOnce({ ...status(202, "Accepted"), record: receiptRecord }),
+      },
+    };
+    const repository = repositoryWithProtocols(focus, {}, {}, {
+      connectedDid: "did:example:alice",
+    });
+    const request: FocusShareRequest = {
+      id: "request-record",
+      contextId: "request-context",
+      recipient: "did:example:alice",
+      timestamp: "2026-06-21T00:00:00.000Z",
+      ownerDid: "did:example:owner",
+      boardId: board.id,
+      boardContextId: board.contextId,
+      shareId: "share-record",
+      shareContextId: "board-context/share-record",
+      name: board.name,
+      description: board.description,
+      status: "pending",
+      createdAt: "2026-06-21T00:00:00.000Z",
+    };
+
+    await expect(runEnboxPromise(repository.acceptShareRequestEffect(request))).rejects.toMatchObject({
+      _tag: "FocusBoardRepositoryError",
+      operation: "focusBoard.sendRecordToRecipient",
+      message: "owner DWN unavailable",
+    });
+    expect(receiptRecord.send).toHaveBeenCalledWith("did:example:owner");
+  });
+
   it("lists the latest receipt status for each share", async () => {
     const acceptedReceipt = record({
       ownerDid: "did:example:owner",
@@ -534,7 +612,7 @@ describe("FocusBoardRepository effects", () => {
     ]));
 
     expect(focus.records.query).toHaveBeenCalledWith("board/share/receipt", {
-      filter: { parentContextId: "board-context/share-record" },
+      filter: { tags: { shareId: "share-record" } },
     });
     expect(receipts).toEqual([
       expect.objectContaining({
