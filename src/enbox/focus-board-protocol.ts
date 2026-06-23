@@ -2,6 +2,8 @@ import { defineProtocol } from "@enbox/api";
 import type { ProtocolDefinition } from "@enbox/dwn-sdk-js";
 import { Schema } from "effect";
 
+export const FOCUS_BOARD_PROTOCOL_URI = "https://enbox.org/protocols/focus-board/v2";
+
 export const FocusBoardDataSchema = Schema.Struct({
   name: Schema.String,
   description: Schema.optional(Schema.String),
@@ -72,7 +74,7 @@ export type FocusBoardSchemaMap = {
 };
 
 export const FocusBoardDefinition = {
-  protocol: "https://enbox.org/protocols/focus-board",
+  protocol: FOCUS_BOARD_PROTOCOL_URI,
   published: false,
   uses: {
     social: "https://identity.foundation/protocols/social-graph",
