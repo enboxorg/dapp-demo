@@ -1,5 +1,8 @@
 import { createContext, useContext, useEffect, useState } from "react";
 
+import { runEnboxPromise, runEnboxSync } from "@/enbox/effect/runtime";
+import { localStorageGetEffect, localStorageSetEffect } from "@/lib/browser-effects";
+
 type Theme = "dark" | "light" | "system";
 
 type ThemeProviderProps = {
@@ -27,13 +30,14 @@ export function ThemeProvider({
   ...props
 }: ThemeProviderProps) {
   const [theme, setTheme] = useState<Theme>(
-    () => (localStorage.getItem(storageKey) as Theme) || defaultTheme
+    () => (runEnboxSync(localStorageGetEffect(storageKey)) as Theme | null) || defaultTheme
   );
 
   useEffect(() => {
     const root = window.document.documentElement;
 
     root.classList.remove("light", "dark");
+    root.dataset.product = "notesd";
 
     if (theme === "system") {
       const systemTheme = window.matchMedia("(prefers-color-scheme: dark)")
@@ -42,17 +46,20 @@ export function ThemeProvider({
         : "light";
 
       root.classList.add(systemTheme);
+      root.dataset.theme = systemTheme;
+      root.style.setProperty("color-scheme", systemTheme);
       return;
     }
 
     root.classList.add(theme);
+    root.dataset.theme = theme;
     root.style.setProperty("color-scheme", theme);
   }, [theme]);
 
   const value = {
     theme,
     setTheme: (theme: Theme) => {
-      localStorage.setItem(storageKey, theme);
+      void runEnboxPromise(localStorageSetEffect(storageKey, theme));
       setTheme(theme);
     },
   };

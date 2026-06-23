@@ -1,9 +1,22 @@
-import React, { createContext, useEffect, useRef, useState } from "react";
+import React, { createContext, useCallback, useEffect, useRef, useState } from "react";
 
-import { AuthManager } from "@enbox/auth";
-import type { AuthSession, WalletConnectOptions } from "@enbox/auth";
-import { Enbox } from "@enbox/api";
-import { installProtocols } from "./protocols";
+import { AuthManager, Enbox } from "@enbox/browser";
+import type { AuthSession } from "@enbox/browser";
+
+import {
+  connectLocalVaultEffect,
+  connectWalletEffect,
+  createDappAuthManagerEffect,
+  disconnectAuthEffect,
+  disconnectEnboxEffect,
+  getOrCreateVaultPasswordEffect,
+  isIncorrectVaultPasswordError,
+  resetScopedDappAuthStorageEffect,
+  restoreSessionEffect,
+} from "./auth-effects";
+import { DAPP_PROTOCOLS } from "./config";
+import { runEnboxPromise } from "./effect/runtime";
+import { ensureProtocolsReadyEffect } from "./protocols";
 
 declare global {
   interface Window {
@@ -12,127 +25,225 @@ declare global {
 }
 
 interface EnboxContextProps {
-  previouslyConnected: boolean;
+  auth: AuthManager | null;
   protocolsInitialized: boolean;
+  protocolSetupError?: string;
   enbox?: Enbox;
   did?: string;
-  connect?: () => Promise<void>;
-  walletConnect?: (options: Omit<WalletConnectOptions, 'sync'>) => Promise<void>;
+  delegateDid?: string;
   isConnecting: boolean;
+  isConnected: boolean;
+  isDelegateSession: boolean;
+  connectLocal: () => Promise<void>;
+  connectWallet: () => Promise<void>;
+  applySession: (session: AuthSession) => void;
+  disconnect: (options?: { clearStorage?: boolean }) => Promise<void>;
+  recoveryPhrase?: string;
+  clearRecoveryPhrase: () => void;
 }
 
 export const EnboxContext = createContext<EnboxContextProps>({
-  previouslyConnected: false,
-  isConnecting: false,
+  auth: null,
   protocolsInitialized: false,
+  isConnecting: false,
+  isConnected: false,
+  isDelegateSession: false,
+  connectLocal: () => Promise.reject(new Error("EnboxProvider not mounted")),
+  connectWallet: () => Promise.reject(new Error("EnboxProvider not mounted")),
+  applySession: () => {},
+  disconnect: () => Promise.reject(new Error("EnboxProvider not mounted")),
+  clearRecoveryPhrase: () => {},
 });
 
-export const EnboxProvider: React.FC<{ children: React.ReactNode }> = ({
-  children,
-}) => {
-  const authRef = useRef<AuthManager>();
+export const EnboxProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const authRef = useRef<AuthManager | null>(null);
 
-  const [previouslyConnected, setPreviouslyConnected] = useState(false);
   const [protocolsInitialized, setProtocolsInitialized] = useState(false);
   const [isConnecting, setIsConnecting] = useState(false);
-  const [enbox, setEnbox] = useState<Enbox | undefined>(undefined);
-  const [did, setDid] = useState<string | undefined>(undefined);
+  const [enbox, setEnbox] = useState<Enbox | undefined>();
+  const [did, setDid] = useState<string | undefined>();
+  const [delegateDid, setDelegateDid] = useState<string | undefined>();
+  const [isDelegateSession, setIsDelegateSession] = useState(false);
+  const [protocolSetupError, setProtocolSetupError] = useState<string | undefined>();
+  const [recoveryPhrase, setRecoveryPhrase] = useState<string | undefined>();
 
-  // Initialize AuthManager once.
-  useEffect(() => {
-    AuthManager.create({ sync: '15s' }).then((auth) => {
-      authRef.current = auth;
-    });
+  const applySession = useCallback((session: AuthSession) => {
+    const api = Enbox.fromSession(session);
+    const isDelegate = !!session.delegateDid;
+
+    window.enbox = api;
+
+    setProtocolsInitialized(false);
+    setProtocolSetupError(undefined);
+    setEnbox(api);
+    setDid(session.did);
+    setDelegateDid(session.delegateDid);
+    setIsDelegateSession(isDelegate);
+
+    if (session.recoveryPhrase) {
+      setRecoveryPhrase(session.recoveryPhrase);
+    }
   }, []);
 
   useEffect(() => {
-    const prev = localStorage.getItem('previouslyConnected');
-    if (prev) {
-      setPreviouslyConnected(prev === 'true');
+    let cancelled = false;
+
+    async function init() {
+      setIsConnecting(true);
+
+      try {
+        const password = await runEnboxPromise(getOrCreateVaultPasswordEffect());
+        const auth = await runEnboxPromise(createDappAuthManagerEffect(password));
+
+        if (cancelled) {
+          return;
+        }
+
+        authRef.current = auth;
+
+        const session = await runEnboxPromise(restoreSessionEffect(auth, password));
+        if (!cancelled && session) {
+          applySession(session);
+        }
+      } catch (error) {
+        console.error("[focus-boards] Auth init failed:", error);
+      } finally {
+        if (!cancelled) {
+          setIsConnecting(false);
+        }
+      }
     }
 
-    const handleStorageChange = (event: StorageEvent) => {
-      if (event.key === 'previouslyConnected') {
-        setPreviouslyConnected(event.newValue === 'true');
-      }
+    init();
+    return () => {
+      cancelled = true;
     };
-
-    window.addEventListener('storage', handleStorageChange);
-    return () => window.removeEventListener('storage', handleStorageChange);
-  }, [setPreviouslyConnected]);
-
-  /** After a successful session, wire up the Enbox API and install protocols. */
-  const onSession = (session: AuthSession) => {
-    const api = Enbox.connect({ session });
-    window.enbox = api;
-    setEnbox(api);
-    setDid(session.did);
-    localStorage.setItem('previouslyConnected', 'true');
-  };
+  }, [applySession]);
 
   useEffect(() => {
-    if (enbox && !protocolsInitialized) {
-      if (!did) {
-        console.error('Enbox connection exists but DID is undefined');
-        return;
-      }
+    if (!enbox || protocolsInitialized) {
+      return;
+    }
 
-      console.log('Installing protocols for DID:', did);
-      installProtocols(enbox).then(
-        (installationResult) => {
+    let cancelled = false;
+
+    setProtocolSetupError(undefined);
+
+    runEnboxPromise(ensureProtocolsReadyEffect(enbox, delegateDid))
+      .then((installationResult) => {
+        if (!cancelled) {
           setProtocolsInitialized(installationResult);
+          if (!installationResult) {
+            setProtocolSetupError("Protocol setup failed. Check the console for the underlying Enbox SDK error.");
+          }
         }
-      ).catch((error) => {
-        console.error('Protocol installation error:', error);
+      })
+      .catch((error) => {
+        if (!cancelled) {
+          console.error("Protocol installation error:", error);
+          setProtocolSetupError(error instanceof Error ? error.message : "Protocol setup failed.");
+        }
       });
-    }
-  }, [enbox, did, protocolsInitialized]);
 
-  const walletConnect = async (options: Omit<WalletConnectOptions, 'sync'>) => {
+    return () => {
+      cancelled = true;
+    };
+  }, [delegateDid, enbox, protocolsInitialized]);
+
+  const connectLocal = useCallback(async () => {
     const auth = authRef.current;
-    if (!auth) { throw new Error('AuthManager not initialized'); }
-
-    try {
-      console.log('Starting wallet connection with options:', options);
-      const session = await auth.walletConnect(options as WalletConnectOptions);
-      console.log('Connection result: DID', session.did);
-
-      onSession(session);
-      setIsConnecting(false);
-    } catch (error) {
-      console.error('Wallet connection error:', error);
-      setIsConnecting(false);
-      throw error;
+    if (!auth) {
+      throw new Error("AuthManager not ready");
     }
-  };
-
-  const connect = async () => {
-    const auth = authRef.current;
-    if (!auth) { throw new Error('AuthManager not initialized'); }
 
     setIsConnecting(true);
+    try {
+      const password = await runEnboxPromise(getOrCreateVaultPasswordEffect());
+      const session = await runEnboxPromise(connectLocalVaultEffect(auth, password));
+      applySession(session);
+    } finally {
+      setIsConnecting(false);
+    }
+  }, [applySession]);
+
+  const connectWallet = useCallback(async () => {
+    let auth = authRef.current;
+    if (!auth) {
+      throw new Error("AuthManager not ready");
+    }
+
+    const connectWithAuth = (activeAuth: AuthManager) =>
+      runEnboxPromise(connectWalletEffect(activeAuth, DAPP_PROTOCOLS));
+
+    setIsConnecting(true);
+    try {
+      let session: AuthSession;
+      try {
+        session = await connectWithAuth(auth);
+      } catch (error) {
+        if (!isIncorrectVaultPasswordError(error)) {
+          throw error;
+        }
+
+        console.warn("[focus-boards] Resetting stale local dapp vault after password mismatch");
+        await runEnboxPromise(resetScopedDappAuthStorageEffect());
+        const password = await runEnboxPromise(getOrCreateVaultPasswordEffect());
+        auth = await runEnboxPromise(createDappAuthManagerEffect(password));
+        authRef.current = auth;
+        session = await connectWithAuth(auth);
+      }
+
+      applySession(session);
+    } finally {
+      setIsConnecting(false);
+    }
+  }, [applySession]);
+
+  const disconnect = useCallback(async (options?: { clearStorage?: boolean }) => {
+    const auth = authRef.current;
 
     try {
-      // Try restoring a previous session first, then fall back to new connect.
-      const session = await auth.restoreSession() ?? await auth.connect();
-      onSession(session);
-      setIsConnecting(false);
-    } catch (error) {
-      setIsConnecting(false);
-      throw error;
+      await runEnboxPromise(disconnectEnboxEffect(enbox));
+      if (auth) {
+        await runEnboxPromise(disconnectAuthEffect(auth, { clearStorage: options?.clearStorage }));
+      }
+    } finally {
+      setEnbox(undefined);
+      setDid(undefined);
+      setDelegateDid(undefined);
+      setIsDelegateSession(false);
+      setRecoveryPhrase(undefined);
+      setProtocolsInitialized(false);
+      setProtocolSetupError(undefined);
+
+      if (options?.clearStorage) {
+        window.location.reload();
+      }
     }
-  };
+  }, [enbox]);
+
+  const clearRecoveryPhrase = useCallback(() => {
+    setRecoveryPhrase(undefined);
+  }, []);
 
   return (
     <EnboxContext.Provider
       value={{
-        previouslyConnected,
+        auth: authRef.current,
         protocolsInitialized,
-        walletConnect,
-        connect,
+        protocolSetupError,
         enbox,
         did,
+        delegateDid,
         isConnecting,
+        isConnected: enbox !== undefined,
+        isDelegateSession,
+        connectLocal,
+        connectWallet,
+        applySession,
+        disconnect,
+        recoveryPhrase,
+        clearRecoveryPhrase,
       }}
     >
       {children}

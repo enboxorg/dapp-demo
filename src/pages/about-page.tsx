@@ -6,19 +6,19 @@ import { Typography } from "@/components/ui/typography";
 export const AboutPage = () => {
   return (
     <div className="space-y-4">
-      <Typography variant="h1">DWA Starter React</Typography>
+      <Typography variant="h1">Enbox Focus Boards</Typography>
       <Typography variant="p">
-        Decentralized Web App: it's an Enbox Progressive Web App.
+        A decentralized task board that uses Enbox for connection, profile reads,
+        social graph reads, and DWN-backed sharing.
       </Typography>
       <Typography variant="h2">Why PWA?</Typography>
       <Typography variant="p">
-        It's a perfect match with Enbox DWNs since a PWA can work offline and DWN
-        has a synced local storage.
+        PWAs pair well with Enbox DWNs because the app can keep working locally
+        while the user's records sync through their DWN.
       </Typography>
       <Typography variant="p">
-        Aside from that, the advanced PWA capabilities such as modifying fetch
-        requests allow us to extract the most such as displaying images with
-        DRLs in the traditional `src` attribute.
+        This app also demonstrates DRLs for profile images and typed protocols
+        for task boards, shares, and imported shared board records.
       </Typography>
     </div>
   );

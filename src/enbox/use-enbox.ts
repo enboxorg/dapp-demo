@@ -7,18 +7,5 @@ export const useEnbox = () => {
     throw new Error("useEnbox must be used within an EnboxProvider");
   }
 
-  const { enbox, did, isConnecting, connect, previouslyConnected, walletConnect, protocolsInitialized } = context;
-
-  const isConnected = enbox !== undefined;
-
-  return {
-    isConnecting,
-    connect,
-    enbox,
-    did,
-    isConnected,
-    previouslyConnected,
-    walletConnect,
-    protocolsInitialized,
-  };
+  return context;
 };

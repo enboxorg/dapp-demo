@@ -1,209 +1,77 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Button } from "./ui/button";
-import { Input } from "./ui/input";
-import { Typography } from "./ui/typography";
-import { useEnbox } from "@/enbox";
-import { drlReadProtocolJson, drlReadProtocolUrl } from "@/enbox/drls";
-import { toastError, toastSuccess } from "@/lib/utils";
-import { Loader2Icon, UserIcon } from "lucide-react";
-import { Label } from "./ui/label";
-import { ProfileProtocol } from "@enbox/protocols";
+import { Loader2Icon, UserIcon, WalletCardsIcon } from "lucide-react";
+
+import { shortDid, useConnectedProfile } from "@/enbox/use-connected-profile";
 
 export const ProfileSettings = () => {
-  const { enbox, did } = useEnbox();
-  const [isLoading, setIsLoading] = useState(false);
-  const [isUpdated, setIsUpdated] = useState(false);
-  const [displayName, setDisplayName] = useState("");
-  const [hasProfileName, setHasProfileName] = useState(false);
-  const [profileRecordId, setProfileRecordId] = useState<string | undefined>();
-  const [avatarFileInput, setAvatarInput] = useState<File | undefined>();
-  const [avatarLoadError, setAvatarLoadError] = useState<string | undefined>();
-  const avatarInputRef = useRef<HTMLInputElement>(null);
+  const {
+    did,
+    profile,
+    avatarUrl,
+    displayName,
+    identityDetail,
+    identityKind,
+    isProfileLoading,
+  } = useConnectedProfile();
 
-  const profile = useMemo(() => enbox ? enbox.using(ProfileProtocol) : undefined, [enbox]);
-  const profileUri = ProfileProtocol.definition.protocol;
-
-  useEffect(() => {
-    if (did) {
-      loadProfile();
-    }
-  }, [did]);
-
-  if (!enbox || !did) {
-    return <>Enbox not initialized</>;
+  if (!did) {
+    return (
+      <section className="rounded-md border bg-card p-5">
+        <h2 className="text-lg font-semibold tracking-normal">Connected Identity</h2>
+        <div className="mt-4 rounded-md border border-dashed p-4 text-sm text-muted-foreground">
+          Connect an identity to view profile details.
+        </div>
+      </section>
+    );
   }
 
-  const loadProfile = async () => {
-    try {
-      const profileRecord = await drlReadProtocolJson(did, profileUri, "profile");
-      setDisplayName(profileRecord?.displayName);
-      setHasProfileName(true);
-    } catch (e) {
-      console.info("fail to load profile, it's ok if it's not found", e);
-    }
-  };
-
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) {
-      return;
-    }
-    setAvatarInput(file);
-    setIsUpdated(true);
-  };
-
-  const handleDisplayNameChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (displayName === e.target.value) {
-      return;
-    }
-    setDisplayName(e.target.value);
-    setIsUpdated(true);
-  };
-
-  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    if (!profile) { return; }
-    setIsLoading(true);
-
-    try {
-      // Query for an existing profile record to avoid creating duplicates.
-      const { records } = await profile.records.query('profile');
-      const existingRecord = records && records.length > 0 ? records[0] : undefined;
-      const profileData = existingRecord
-        ? { ...(await existingRecord.data.json() as Record<string, unknown>), displayName }
-        : { displayName };
-
-      if (existingRecord) {
-        // Update the existing record instead of creating a new one.
-        const { status, record: updatedRecord } = await existingRecord.update({
-          data      : profileData,
-          published : true,
-        });
-        if (status.code === 202) {
-          setProfileRecordId(updatedRecord.id);
-          await updatedRecord.send();
-        }
-      } else {
-        // No existing record — create a new one.
-        const { status, record } = await profile.records.create('profile', {
-          data      : profileData,
-          published : true,
-          recipient : did,
-        });
-        if (status.code === 202 && record) {
-          setProfileRecordId(record.id);
-          await record.send();
-        }
-      }
-
-      await setProfileImage();
-
-      setIsUpdated(false);
-      toastSuccess("Profile updated");
-    } catch (e) {
-      console.error(e);
-      toastError("There was a problem saving your profile info", e);
-    }
-
-    setIsLoading(false);
-  };
-
-  const setProfileImage = async () => {
-    const file = avatarFileInput;
-    if (!file) {
-      return;
-    }
-
-    let record;
-    const blob = file ? new Blob([file], { type: file.type }) : undefined;
-    try {
-      if (blob) {
-        record = await createAvatarImage(blob);
-      }
-    } catch (e) {
-      console.log(e);
-      toastError("There was a problem saving your profile image", e);
-    }
-    return record;
-  };
-
-  const createAvatarImage = async (blob: Blob) => {
-    if (!profile) { return; }
-
-    const { record, status } = await profile.records.create('profile/avatar', {
-      data            : blob,
-      published       : true,
-      recipient       : did,
-      dataFormat      : blob.type as 'image/png' | 'image/jpeg' | 'image/gif' | 'image/webp',
-      ...(profileRecordId ? { parentContextId: profileRecordId } : {}),
-    });
-
-    console.info({ record, status });
-    record?.send();
-
-    return record;
-  };
-
   return (
-    <>
-      <Typography variant="h2" className="my-4">
-        My Profile Settings
-      </Typography>
-      <form onSubmit={handleSubmit}>
-        <div className="flex gap-4 items-center m-4">
-          <div className="relative w-32 h-32">
-            {avatarFileInput ? (
-              <img
-                src={URL.createObjectURL(avatarFileInput)}
-                alt="Avatar"
-                className="rounded-full w-full h-full object-cover cursor-pointer"
-                onClick={() => avatarInputRef.current?.click()}
-              />
-            ) : hasProfileName && !avatarLoadError ? (
-              <img
-                src={drlReadProtocolUrl(did, profileUri, "profile/avatar")}
-                alt="Avatar"
-                onError={(e) => setAvatarLoadError(e.type)}
-                className="rounded-full w-full h-full object-cover cursor-pointer"
-                onClick={() => avatarInputRef.current?.click()}
-              />
+    <section className="rounded-md border bg-card p-5">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div className="flex min-w-0 items-center gap-4">
+          <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-full border bg-background">
+            {avatarUrl ? (
+              <img src={avatarUrl} alt="" className="h-full w-full object-cover" />
             ) : (
-              <div
-                className="rounded-full w-full h-full object-cover cursor-pointer"
-                onClick={() => avatarInputRef.current?.click()}
-              >
-                <UserIcon className="w-full h-full" />
-              </div>
+              <UserIcon className="h-7 w-7 text-muted-foreground" />
             )}
-            <Input
-              type="file"
-              id="avatar"
-              className="hidden"
-              ref={avatarInputRef}
-              onChange={handleFileChange}
-            />
           </div>
-          <div>
-            <Label htmlFor="displayName">Display Name</Label>
-            <Input
-              id="displayName"
-              placeholder="John Smith"
-              value={displayName}
-              required
-              onChange={handleDisplayNameChange}
-              disabled={isLoading}
-            />
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5 text-xs uppercase text-muted-foreground">
+              <WalletCardsIcon className="h-3 w-3" />
+              {identityKind}
+            </div>
+            <h2 className="truncate text-lg font-semibold tracking-normal" title={displayName}>
+              {displayName}
+            </h2>
+            {identityDetail && (
+              <p className="truncate text-sm text-muted-foreground">{identityDetail}</p>
+            )}
           </div>
         </div>
-        <div className="text-right">
-          <Button type="submit" disabled={!isUpdated || isLoading}>
-            Save{" "}
-            {isLoading ? (
-              <Loader2Icon className="w-4 h-4 mr-2 animate-spin" />
-            ) : null}
-          </Button>
-        </div>
-      </form>
-    </>
+        {isProfileLoading && (
+          <div className="flex items-center gap-2 text-sm text-muted-foreground">
+            <Loader2Icon className="h-4 w-4 animate-spin" />
+            Syncing
+          </div>
+        )}
+      </div>
+
+      <div className="mt-5 grid gap-3 md:grid-cols-3">
+        <ReadOnlyField label="DID" value={shortDid(did)} title={did} />
+        <ReadOnlyField label="Profile" value={profile ? "Available" : "Unavailable"} />
+        <ReadOnlyField label="Access" value="Read and sync" />
+      </div>
+    </section>
   );
 };
+
+function ReadOnlyField({ label, value, title }: { label: string; value: string; title?: string }) {
+  return (
+    <div className="min-w-0 rounded-md border bg-muted/25 p-3">
+      <div className="text-xs uppercase text-muted-foreground">{label}</div>
+      <div className="mt-1 truncate text-sm font-medium" title={title ?? value}>
+        {value}
+      </div>
+    </div>
+  );
+}

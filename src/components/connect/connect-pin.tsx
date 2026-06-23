@@ -58,14 +58,14 @@ const ConnectPin: React.FC<ConnectPinProps> = ({ onChange, value, close, submit 
       </button>
       {value.length > 0 && (
         <button
-          className="p-2 border rounded col-span-3 mt-2 bg-primary text-secondary hover:bg-primary-dark"
+          className="col-span-3 mt-2 rounded border bg-primary p-2 text-primary-foreground hover:bg-primary/90"
           onClick={submitPin}
         >
           Submit
         </button>
       ) || (
         <button
-        className="p-2 border rounded col-span-3 mt-2 bg-primary text-secondary hover:bg-primary-dark"
+        className="col-span-3 mt-2 rounded border bg-primary p-2 text-primary-foreground hover:bg-primary/90"
         onClick={() => close()}
         >
           Cancel

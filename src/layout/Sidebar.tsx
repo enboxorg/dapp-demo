@@ -22,14 +22,14 @@ export const SidebarButton = () => {
 
   return (
     <>
-      <Button variant="ghost" className="m-2" onClick={() => setOpen(!open)}>
+      <Button variant="ghost" className="mb-4" onClick={() => setOpen(!open)}>
         <MenuIcon className="h-6 w-6" />
       </Button>
       {open && (
         <div className="sidebar-overlay" onClick={() => setOpen(false)}></div>
       )}
       <div className={`sidebar-content ${open ? "open" : "closed"}`}>
-        <div className="absolute right-4 top-2">
+        <div className="absolute right-4 top-3">
           <Button variant="ghost" onClick={() => setOpen(!open)}>
             <XIcon className="h-6 w-6" />
           </Button>
@@ -50,11 +50,14 @@ interface SidebarProps extends React.HTMLAttributes<HTMLDivElement> {
 export const Sidebar = ({ className, onItemClick }: SidebarProps) => {
   const { isConnected } = useEnbox();
   return (
-    <nav className={cn("pb-12 flex flex-col justify-between", className)}>
+    <nav className={cn("flex flex-col justify-between pb-12", className)}>
       <div className="space-y-4 py-4">
         <div className="px-3 py-2">
-          <div className="flex justify-between mb-2 px-4">
-            <h2 className="text-lg font-semibold tracking-tight">My DWA</h2>
+          <div className="mb-4 flex items-center justify-between px-3">
+            <div>
+              <h2 className="text-lg font-semibold tracking-normal">Focus Boards</h2>
+              <p className="text-xs text-muted-foreground">Enbox DApp</p>
+            </div>
             <ModeToggle />
           </div>
           <div className="space-y-1">

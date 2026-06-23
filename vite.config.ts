@@ -29,15 +29,27 @@ export default defineConfig({
       },
 
       manifest: {
-        name: "DWA Starter",
-        short_name: "DWA",
-        description: "A Decentralized Web Application template",
-        theme_color: "#ffec19",
+        name: "Enbox Focus Boards",
+        short_name: "Focus Boards",
+        description: "An Enbox DApp example for profile, social graph, and shared task boards",
+        theme_color: "#66c2ff",
       },
 
       injectManifest: {
         maximumFileSizeToCacheInBytes: 5000000,
         globPatterns: ["**/*.{js,css,html,json,svg,png,ico}"],
+        rollupFormat: "iife",
+        buildPlugins: {
+          rollup: [
+            {
+              name: "sw-process-shim",
+              renderChunk(code: string) {
+                const shim = 'if(typeof process==="undefined"){self.process={env:{},browser:true,emitWarning:function(){}};};\n';
+                return { code: shim + code, map: null };
+              },
+            },
+          ],
+        },
       },
 
       devOptions: {

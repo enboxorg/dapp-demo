@@ -1,5 +1,7 @@
 import { useRegisterSW } from "virtual:pwa-register/react";
 import { Button } from "./components/ui/button";
+import { runEnboxPromise } from "./enbox/effect/runtime";
+import { fetchNoStoreEffect } from "./lib/browser-effects";
 
 function PWABadge() {
   // check for updates every hour
@@ -74,14 +76,8 @@ function registerPeriodicSync(
   setInterval(async () => {
     if ("onLine" in navigator && !navigator.onLine) return;
 
-    const resp = await fetch(swUrl, {
-      cache: "no-store",
-      headers: {
-        cache: "no-store",
-        "cache-control": "no-cache",
-      },
-    });
+    const resp = await runEnboxPromise(fetchNoStoreEffect(swUrl));
 
-    if (resp?.status === 200) await r.update();
+    if (resp.status === 200) await r.update();
   }, period);
 }

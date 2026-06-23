@@ -1,164 +1,102 @@
-import { Loader2Icon, User2Icon, Wallet2Icon, XIcon } from "lucide-react";
-import { Button } from "../ui/button"
-import { Typography } from "../ui/typography"
+import { KeyRoundIcon, LinkIcon, Loader2Icon, XIcon } from "lucide-react";
+import { useState } from "react";
+
 import { useEnbox } from "@/enbox";
-import { useEffect, useState } from "react";
-import ConnectQR from "./connect-qr";
-import ConnectPin from "./connect-pin";
 import { toastError } from "@/lib/utils";
-import { ListsDefinition, ProfileDefinition, SocialGraphDefinition } from '@enbox/protocols';
-import type { ConnectPermissionRequest } from '@enbox/auth';
-
-type PermissionScope = ConnectPermissionRequest['permissionScopes'][number];
-
-/**
- * Build a full {@link ConnectPermissionRequest} from a protocol definition,
- * requesting standard record-level permissions (read, write, delete, query,
- * subscribe) plus protocol query and message read (for sync).
- */
-function permissionsFor(protocolDefinition: ConnectPermissionRequest['protocolDefinition']): ConnectPermissionRequest {
-  const protocol = protocolDefinition.protocol;
-  return {
-    protocolDefinition,
-    permissionScopes: [
-      { protocol, interface: 'Protocols', method: 'Query' },
-      { protocol, interface: 'Messages',  method: 'Read' },
-      { protocol, interface: 'Records',   method: 'Read' },
-      { protocol, interface: 'Records',   method: 'Write' },
-      { protocol, interface: 'Records',   method: 'Delete' },
-      { protocol, interface: 'Records',   method: 'Query' },
-      { protocol, interface: 'Records',   method: 'Subscribe' },
-    ] as PermissionScope[],
-  };
-}
-
 
 interface ConnectSelectorProps {
-  close         : () => void;
+  close: () => void;
 }
 
-type ConnectState = 'init' | 'showQR' | 'showPin' | 'loading' | 'done';
+type ConnectState = "init" | "loading";
 
-const ConnectSelector: React.FC<ConnectSelectorProps> = ({
-  close,
-}) => {
-  const { connect, walletConnect } = useEnbox();
+const ConnectSelector: React.FC<ConnectSelectorProps> = ({ close }) => {
+  const { connectLocal, connectWallet } = useEnbox();
+  const [state, setState] = useState<ConnectState>("init");
 
-  const [ state, setState ] = useState<ConnectState>('loading');
-  const [ qrCode, setQrCode ] = useState('');
-  const [ pin, setPin ] = useState('');
-
-  useEffect(() => {
-    if (qrCode.length > 0) {
-      setState('showQR');
-    }
-  }, [ qrCode ]);
-
-  useEffect(() => {
-    if (state === 'done') {
-      setTimeout(close, 500);
-    }
-  },[ state, close ]);
-
-
-  useEffect(() => {
-    if (connect !== undefined && walletConnect !== undefined) {
-      setState('init');
-    }
-  }, [ connect, walletConnect ]);
-
-  const createDid = async () => {
-    if (!connect) {
-      return;
-    }
-
-    setState('loading');
+  const handleQuickStart = async () => {
+    setState("loading");
     try {
-      await connect();
-    } catch(error) {
-      toastError('Error creating new DID', error);
-    } finally{
+      await connectLocal();
       close();
+    } catch (error) {
+      toastError("Failed to create identity", error);
+      setState("init");
     }
-  }
+  };
 
-  const submitPin = () => {
-    if (pin.length === 0) {
-      return;
-    }
-    setState('loading');
-    postMessage({ type: 'pinSubmitted', pin }, window.parent.origin);
-  }
-
-  const handleConnect = async () => {
-    if (!walletConnect) {
-      throw new Error('Wallet connect not available');
-    }
-    setState('loading');
-
+  const handleConnectWallet = async () => {
+    setState("loading");
     try {
-      console.log('Starting wallet connection...');
-      const result = await walletConnect({
-        connectServerUrl: "https://enbox-dwn.fly.dev/connect",
-        walletUri: "enbox://connect",
-        displayName: "Todo DApp",
-        permissionRequests: [permissionsFor(SocialGraphDefinition), permissionsFor(ProfileDefinition), permissionsFor(ListsDefinition)],
-        onWalletUriReady: (text: string) => {
-          console.log('Wallet URI ready:', text);
-          const url = new URL(text);
-          url.protocol = 'web+dwn';
-          setQrCode(url.toString());
-          setState('showQR');
-        },
-        validatePin: async () => {
-          setState('showPin');
-
-          return new Promise((resolve) => {
-            const eventListener = (event: MessageEvent) => {
-              if (event.data.type === 'pinSubmitted') {
-                removeEventListener('message', eventListener);
-                resolve(event.data.pin);
-              }
-            }
-
-            addEventListener('message', eventListener);
-          });
-        },
-      });
-      console.log('Wallet connection result:', result);
-    } catch(error) {
-      console.error('Error in handleConnect:', error);
-      toastError('Error connecting to wallet', error);
-    } finally {
-      setState('done');
+      await connectWallet();
+      close();
+    } catch (error) {
+      const message = error instanceof Error ? error.message.toLowerCase() : "";
+      if (!message.includes("denied") && !message.includes("cancelled") && !message.includes("canceled")) {
+        toastError("Failed to connect wallet", error);
+      }
+      setState("init");
     }
-  }
+  };
 
+  return (
+    <div className="w-full max-w-sm rounded-xl border border-border bg-card shadow-2xl">
+      {state === "loading" ? (
+        <div className="flex flex-col items-center justify-center px-6 py-16">
+          <Loader2Icon className="mb-3 h-8 w-8 animate-spin text-primary" />
+          <p className="text-sm text-muted-foreground">Connecting...</p>
+        </div>
+      ) : (
+        <div className="p-6">
+          <div className="mb-5 flex items-center justify-between">
+            <h2 className="text-lg font-semibold">Connect</h2>
+            <button
+              type="button"
+              className="rounded-md p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              onClick={close}
+              aria-label="Close"
+            >
+              <XIcon className="h-4 w-4" />
+            </button>
+          </div>
 
-  return (<div className="bg-secondary text-primary  p-6 rounded-lg">
-    {state === 'loading' && <Loader2Icon className="animate-spin h-12 w-12 text-primary" />}
-    {state === 'init' && <div>
-      <div className="flex justify-between items-center mb-4">
-        <Typography variant="h3">Connect to a Wallet</Typography>
-      </div>
-      <div className="flex flex-col space-y-4">
-        <Button onClick={() => createDid()}>Create A New DID <User2Icon className="ml-2 h-4 w-4" /></Button>
-        <Button onClick={() => handleConnect()}>Connect To a Wallet <Wallet2Icon className="ml-2 h-4 w-4" /></Button>
-        <Button onClick={() => close()}>Cancel<XIcon className="ml-2 h-4 w-4" /></Button>
-      </div>
-    </div>}
-    {state === 'showQR' && <ConnectQR
-      value={qrCode}
-      close={close}
-    />}
-    {state === 'showPin' && <ConnectPin
-      value={pin}
-      onChange={setPin}
-      close={close}
-      submit={submitPin}
-    />}
-    {state === 'done' && <div>Done</div>}
-  </div>)
-}
+          <button
+            type="button"
+            className="mb-4 flex w-full items-start gap-3 rounded-lg bg-primary p-4 text-left text-primary-foreground transition-opacity hover:opacity-90"
+            onClick={handleQuickStart}
+          >
+            <KeyRoundIcon className="mt-0.5 h-5 w-5 shrink-0" />
+            <span>
+              <span className="block text-sm font-medium">Quick Start</span>
+              <span className="mt-1 block text-xs opacity-80">
+                Create a local identity for this browser.
+              </span>
+            </span>
+          </button>
+
+          <div className="my-4 flex items-center gap-3">
+            <div className="h-px flex-1 bg-border" />
+            <span className="text-xs text-muted-foreground">or</span>
+            <div className="h-px flex-1 bg-border" />
+          </div>
+
+          <button
+            type="button"
+            className="flex w-full items-start gap-3 rounded-lg border border-border bg-card p-4 text-left transition-colors hover:bg-muted"
+            onClick={handleConnectWallet}
+          >
+            <LinkIcon className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
+            <span>
+              <span className="block text-sm font-medium">Connect Web Wallet</span>
+              <span className="mt-1 block text-xs text-muted-foreground">
+                Open Enbox Wallet and approve Focus Boards permissions.
+              </span>
+            </span>
+          </button>
+        </div>
+      )}
+    </div>
+  );
+};
 
 export default ConnectSelector;

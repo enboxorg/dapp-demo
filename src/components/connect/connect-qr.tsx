@@ -2,6 +2,8 @@ import { QRCodeCanvas } from "qrcode.react";
 import { Typography } from "../ui/typography";
 import { Button } from "../ui/button";
 import { XIcon } from "lucide-react";
+import { runEnboxPromise } from "@/enbox/effect/runtime";
+import { copyToClipboardEffect } from "@/lib/browser-effects";
 
 interface ConnectQRProps {
   value: string;
@@ -11,7 +13,7 @@ interface ConnectQRProps {
 const ConnectQR: React.FC<ConnectQRProps> = ({ close, value }) => {
 
   const copyQRValue = (e: React.MouseEvent<HTMLElement>) => {
-    navigator.clipboard.writeText(value);
+    void runEnboxPromise(copyToClipboardEffect(value));
     const currentTarget = e.currentTarget;
 
     currentTarget.classList.add('tooltip-active');

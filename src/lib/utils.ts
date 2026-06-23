@@ -2,6 +2,8 @@ import { type ClassValue, clsx } from "clsx";
 import { twMerge } from "tailwind-merge";
 import { toast } from "sonner";
 
+import { getUserFacingErrorMessage } from "@/enbox/effect/errors";
+
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
@@ -11,9 +13,6 @@ export function toastSuccess(message: string, description?: string) {
 }
 
 export function toastError(message: string, error?: unknown) {
-  console.error("Toast Error >>>", { message, error });
-  const errorMessage = error
-    ? (error as Error)?.message || "Unknown error"
-    : undefined;
+  const errorMessage = error ? getUserFacingErrorMessage(error) : undefined;
   toast.error(message, { description: errorMessage });
 }
