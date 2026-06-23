@@ -32,7 +32,7 @@ export interface FocusBoardServiceApi {
   readonly listShares: (boardContextId: string) => ReturnType<FocusBoardRepository["listSharesEffect"]>;
   readonly listShareReceipts: (shares: FocusShare[]) => ReturnType<FocusBoardRepository["listShareReceiptsEffect"]>;
   readonly shareBoard: (board: FocusBoard, did: string, alias?: string) => ReturnType<FocusBoardRepository["shareBoardEffect"]>;
-  readonly deleteShare: (shareId: string) => ReturnType<FocusBoardRepository["deleteShareEffect"]>;
+  readonly deleteShare: (board: FocusBoard, shareId: string) => ReturnType<FocusBoardRepository["deleteShareEffect"]>;
   readonly listImportedBoards: () => ReturnType<FocusBoardRepository["listImportedBoardsEffect"]>;
   readonly importSharedBoard: (
     ownerDid: string,
@@ -65,6 +65,7 @@ export interface FocusBoardServiceApi {
   readonly profileAvatarEvents: (profileContextId: string) => Stream.Stream<FocusBoardDomainEvent, unknown>;
   readonly socialGraphEvents: () => Stream.Stream<FocusBoardDomainEvent, unknown>;
   readonly shareRequestEvents: () => Stream.Stream<FocusBoardDomainEvent, unknown>;
+  readonly shareLifecycleEvents: () => Stream.Stream<FocusBoardDomainEvent, unknown>;
   readonly ownedBoardEvents: (boardContextId: string) => Stream.Stream<FocusBoardDomainEvent, unknown>;
   readonly remoteBoardEvents: (ownerDid: string, boardContextId: string) => Stream.Stream<FocusBoardDomainEvent, unknown>;
   readonly shareReceiptEvents: (boardId: string) => Stream.Stream<FocusBoardDomainEvent, unknown>;
@@ -162,7 +163,11 @@ export function makeFocusBoardService(repository: FocusBoardRepository): FocusBo
         })),
       ),
     ),
-    deleteShare: (shareId) => mutation("deleteShare", `share:${shareId}`, repository.deleteShareEffect(shareId)),
+    deleteShare: (board, shareId) => mutation(
+      "deleteShare",
+      `share:${shareId}`,
+      repository.deleteShareEffect(board, shareId),
+    ),
     listImportedBoards: () => repository.listImportedBoardsEffect(),
     importSharedBoard: (ownerDid, boardId, fallback) => mutation(
       "importSharedBoard",
@@ -220,6 +225,10 @@ export function makeFocusBoardService(repository: FocusBoardRepository): FocusBo
     shareRequestEvents: () => streamFromSubscription(
       (onChange) => repository.subscribeShareRequestsEffect(onChange),
       () => ({ type: "shareRequestsChanged" }),
+    ),
+    shareLifecycleEvents: () => streamFromSubscription(
+      (onChange) => repository.subscribeShareLifecycleEffect(onChange),
+      () => ({ type: "shareLifecycleChanged" }),
     ),
     ownedBoardEvents: (boardContextId) => streamFromSubscription(
       (onChange) => repository.subscribeOwnedBoardEffect(boardContextId, onChange),

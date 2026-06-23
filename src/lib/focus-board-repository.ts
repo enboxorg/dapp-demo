@@ -12,15 +12,13 @@ import {
   FocusBoardDataSchema,
   FocusBoardProtocol,
   FocusShareDataSchema,
-  FocusShareReceiptDataSchema,
-  FocusShareRequestDataSchema,
+  FocusShareEventDataSchema,
   FocusTaskDataSchema,
   ImportedBoardDataSchema,
   type FocusBoardData,
   type FocusShareData,
-  type FocusShareReceiptData,
-  type FocusShareReceiptStatus,
-  type FocusShareRequestData,
+  type FocusShareEventData,
+  type FocusShareEventStatus,
   type FocusTaskData,
   type ImportedBoardData,
 } from "@/enbox/focus-board-protocol";
@@ -55,17 +53,18 @@ export type FocusShare = FocusShareData & {
   timestamp: string;
 };
 
-export type FocusShareReceipt = FocusShareReceiptData & {
+export type FocusShareEvent = FocusShareEventData & {
   id: string;
   contextId: string;
   timestamp: string;
 };
 
-export type FocusShareRequest = FocusShareRequestData & {
-  id: string;
-  contextId: string;
-  recipient?: string;
-  timestamp: string;
+export type FocusShareReceipt = FocusShareEvent & {
+  status: Extract<FocusShareEventStatus, "pending" | "accepted" | "removed">;
+};
+
+export type FocusShareRequest = FocusShareEvent & {
+  status: Extract<FocusShareEventStatus, "pending">;
 };
 
 export type ImportedFocusBoard = ImportedBoardData & {
@@ -232,8 +231,8 @@ function shareFromRecordEffect(record: JsonRecord) {
   );
 }
 
-function shareReceiptFromRecordEffect(record: JsonRecord) {
-  return decodeRecordData("shareReceipt", record, FocusShareReceiptDataSchema).pipe(
+function shareEventFromRecordEffect(record: JsonRecord) {
+  return decodeRecordData("shareEvent", record, FocusShareEventDataSchema).pipe(
     Effect.map((data) => ({
       ...data,
       id: record.id,
@@ -243,16 +242,14 @@ function shareReceiptFromRecordEffect(record: JsonRecord) {
   );
 }
 
-function shareRequestFromRecordEffect(record: JsonRecord) {
-  return decodeRecordData("shareRequest", record, FocusShareRequestDataSchema).pipe(
-    Effect.map((data) => ({
-      ...data,
-      id: record.id,
-      contextId: contextIdFor(record),
-      recipient: record.recipient,
-      timestamp: record.timestamp,
-    })),
-  );
+function asShareRequest(event: FocusShareEvent): FocusShareRequest | undefined {
+  return event.status === "pending" ? event as FocusShareRequest : undefined;
+}
+
+function asShareReceipt(event: FocusShareEvent): FocusShareReceipt | undefined {
+  return event.status === "pending" || event.status === "accepted" || event.status === "removed"
+    ? event as FocusShareReceipt
+    : undefined;
 }
 
 function importedBoardFromRecordEffect(record: JsonRecord) {
@@ -318,6 +315,52 @@ function latestShareReceipts(receipts: FocusShareReceipt[]) {
   return Array.from(byShare.values());
 }
 
+function latestShareEvents(events: FocusShareEvent[]) {
+  const byShare = new Map<string, FocusShareEvent>();
+
+  for (const event of events) {
+    const current = byShare.get(event.shareId);
+    if (!current || event.timestamp > current.timestamp) {
+      byShare.set(event.shareId, event);
+    }
+  }
+
+  return Array.from(byShare.values());
+}
+
+function applyShareLifecycleToImportedBoards(
+  boards: ImportedFocusBoard[],
+  events: FocusShareEvent[],
+) {
+  const lifecycleEvents = latestShareEvents(events.filter((event) => (
+    event.status === "revoked" || event.status === "deleted"
+  )));
+
+  if (lifecycleEvents.length === 0) {
+    return boards;
+  }
+
+  const eventsByShareId = new Map(lifecycleEvents.map((event) => [event.shareId, event]));
+  return boards.map((board) => {
+    if (!board.shareId) {
+      return board;
+    }
+
+    const event = eventsByShareId.get(board.shareId);
+    if (!event || event.ownerDid !== board.ownerDid || event.boardId !== board.boardId) {
+      return board;
+    }
+
+    const status: ImportedFocusBoard["status"] = event.status === "deleted" ? "deleted" : "revoked";
+    return {
+      ...board,
+      name: event.name,
+      description: event.description,
+      status,
+    };
+  });
+}
+
 function getErrorMessage(error: unknown) {
   if (error instanceof Error && error.message) {
     return error.message;
@@ -351,12 +394,6 @@ function isTargetProtocolUnavailable(error: unknown) {
 function targetProtocolUnavailableError(targetDid: string) {
   return new Error(
     `${targetDid} cannot receive Focus Board share requests yet. Ask them to connect to this app once so its DWN installs the Focus Board protocol.`,
-  );
-}
-
-function missingShareReceiptMetadataError() {
-  return new Error(
-    "This share request is missing status tracking data. Ask the owner to send a new share request.",
   );
 }
 
@@ -462,11 +499,24 @@ export class FocusBoardRepository {
         this.listSharesEffect(board.contextId),
       ]);
 
+      for (const share of shares) {
+        yield* this.sendShareEventEffect({
+          status: "deleted",
+          ownerDid: this.connectedDid ?? "",
+          recipientDid: share.did,
+          boardId: board.id,
+          boardContextId: board.contextId,
+          shareId: share.id,
+          shareContextId: share.contextId,
+          name: board.name,
+          description: board.description,
+        });
+      }
       for (const task of tasks) {
         yield* this.deleteTaskEffect(task.id);
       }
       for (const share of shares) {
-        yield* this.deleteShareEffect(share.id);
+        yield* this.deleteShareRecordEffect(share.id);
       }
 
       const record = yield* this.readBoardRecordEffect(board.id);
@@ -644,7 +694,7 @@ export class FocusBoardRepository {
       }
 
       const receiptGroups = await Promise.all(shares.map(async (share) => {
-        const { records } = await this.focus.records.query("board/share/receipt", {
+        const { records } = await this.focus.records.query("shareEvent", {
           filter: { tags: { shareId: share.id } },
         });
         return records;
@@ -652,8 +702,11 @@ export class FocusBoardRepository {
 
       return receiptGroups.flat();
     }).pipe(
-      Effect.flatMap((records) => Effect.forEach(records, shareReceiptFromRecordEffect)),
-      Effect.map((receipts) => receipts.filter((receipt) => shareIds.has(receipt.shareId))),
+      Effect.flatMap((records) => Effect.forEach(records, shareEventFromRecordEffect)),
+      Effect.map((events) => events
+        .map(asShareReceipt)
+        .filter((event): event is FocusShareReceipt => !!event)
+        .filter((receipt) => shareIds.has(receipt.shareId))),
       Effect.map(latestShareReceipts),
     );
   }
@@ -680,27 +733,43 @@ export class FocusBoardRepository {
     return runEnboxPromise(this.shareBoardEffect(board, did, alias));
   }
 
-  deleteShareEffect(shareId: string) {
+  deleteShareEffect(board: FocusBoard, shareId: string) {
     return Effect.gen(this, function* () {
       const record = yield* this.readShareRecordEffect(shareId);
       if (!record) {
         return;
       }
 
-      const { status, record: deletedRecord } = yield* repositoryEffect("deleteShare.delete", () => record.delete());
-      yield* ensureSuccessfulStatusEffect("deleteShare", status);
-      yield* sendRecordToConnectedDwnEffect(deletedRecord);
+      const share = yield* shareFromRecordEffect(record);
+      yield* this.sendShareEventEffect({
+        status: "revoked",
+        ownerDid: this.connectedDid ?? "",
+        recipientDid: share.did,
+        boardId: board.id,
+        boardContextId: board.contextId,
+        shareId: share.id,
+        shareContextId: share.contextId,
+        name: board.name,
+        description: board.description,
+      });
+      yield* this.deleteShareRecordEffect(share.id);
     });
   }
 
-  deleteShare(shareId: string): Promise<void> {
-    return runEnboxPromise(this.deleteShareEffect(shareId));
+  deleteShare(board: FocusBoard, shareId: string): Promise<void> {
+    return runEnboxPromise(this.deleteShareEffect(board, shareId));
   }
 
   listImportedBoardsEffect() {
-    return repositoryEffect("listImportedBoards", () => this.focus.records.query("importedBoard")).pipe(
-      Effect.flatMap(({ records }) => Effect.forEach(records, importedBoardFromRecordEffect)),
-    );
+    return Effect.gen(this, function* () {
+      const [{ records: importedRecords }, { records: eventRecords }] = yield* Effect.all([
+        repositoryEffect("listImportedBoards", () => this.focus.records.query("importedBoard")),
+        repositoryEffect("listImportedBoards.shareEvents", () => this.focus.records.query("shareEvent")),
+      ]);
+      const boards = yield* Effect.forEach(importedRecords, importedBoardFromRecordEffect);
+      const events = yield* Effect.forEach(eventRecords, shareEventFromRecordEffect);
+      return applyShareLifecycleToImportedBoards(boards, events);
+    });
   }
 
   listImportedBoards(): Promise<ImportedFocusBoard[]> {
@@ -739,6 +808,7 @@ export class FocusBoardRepository {
         shareContextId: fallback?.shareContextId,
         name: boardName,
         description,
+        status: "active",
         importedAt: existing?.importedAt ?? now(),
         lastViewedAt: now(),
       };
@@ -757,11 +827,14 @@ export class FocusBoardRepository {
         yield* sendRecordToConnectedDwnEffect(updatedRecord);
         const imported = yield* importedBoardFromRecordEffect(updatedRecord);
         if (receiptTarget) {
-          yield* this.notifyShareReceiptEffect({
+          yield* this.sendShareEventEffect({
             status: "accepted",
             ownerDid: remoteOwnerDid,
+            recipientDid: this.connectedDid,
             boardId,
             boardContextId,
+            name: boardName,
+            description,
             ...receiptTarget,
           });
         }
@@ -778,11 +851,14 @@ export class FocusBoardRepository {
       yield* sendRecordToConnectedDwnEffect(createdRecord);
       const imported = yield* importedBoardFromRecordEffect(createdRecord);
       if (receiptTarget) {
-        yield* this.notifyShareReceiptEffect({
+        yield* this.sendShareEventEffect({
           status: "accepted",
           ownerDid: remoteOwnerDid,
+          recipientDid: this.connectedDid,
           boardId,
           boardContextId,
+          name: boardName,
+          description,
           ...receiptTarget,
         });
       }
@@ -806,7 +882,7 @@ export class FocusBoardRepository {
         return [];
       }
 
-      const { records } = await this.focus.records.query("shareRequest", {
+      const { records } = await this.focus.records.query("shareEvent", {
         filter: {
           tags: { status: PENDING_SHARE_REQUEST_TAG },
         },
@@ -814,7 +890,10 @@ export class FocusBoardRepository {
 
       return records;
     }).pipe(
-      Effect.flatMap((records) => Effect.forEach(records, shareRequestFromRecordEffect)),
+      Effect.flatMap((records) => Effect.forEach(records, shareEventFromRecordEffect)),
+      Effect.map((events) => events
+        .map(asShareRequest)
+        .filter((event): event is FocusShareRequest => !!event)),
       Effect.map((requests) => dedupeShareRequests(
         requests.filter((request) => request.ownerDid !== this.connectedDid),
       )),
@@ -826,10 +905,6 @@ export class FocusBoardRepository {
   }
 
   acceptShareRequestEffect(request: FocusShareRequest) {
-    if (!request.shareId || !request.shareContextId) {
-      return Effect.fail(repositoryError("acceptShareRequest")(missingShareReceiptMetadataError()));
-    }
-
     return this.importSharedBoardEffect(
       request.ownerDid,
       request.boardId,
@@ -854,7 +929,7 @@ export class FocusBoardRepository {
 
     return liveQuerySubscriptionEffect(
       "subscribeShareRequests",
-      () => this.focus.records.subscribe("shareRequest", {
+      () => this.focus.records.subscribe("shareEvent", {
         filter: {
           tags: { status: PENDING_SHARE_REQUEST_TAG },
         },
@@ -865,6 +940,22 @@ export class FocusBoardRepository {
 
   subscribeShareRequests(onChange: () => void): Promise<() => void> {
     return runEnboxPromise(this.subscribeShareRequestsEffect(onChange));
+  }
+
+  subscribeShareLifecycleEffect(onChange: () => void) {
+    if (!this.connectedDid) {
+      return Effect.succeed(() => {});
+    }
+
+    return liveQuerySubscriptionEffect(
+      "subscribeShareLifecycle",
+      () => this.focus.records.subscribe("shareEvent"),
+      onChange,
+    );
+  }
+
+  subscribeShareLifecycle(onChange: () => void): Promise<() => void> {
+    return runEnboxPromise(this.subscribeShareLifecycleEffect(onChange));
   }
 
   touchImportedBoardEffect(importedBoard: ImportedFocusBoard) {
@@ -883,6 +974,7 @@ export class FocusBoardRepository {
           shareContextId: importedBoard.shareContextId,
           name: importedBoard.name,
           description: importedBoard.description,
+          status: importedBoard.status,
           importedAt: importedBoard.importedAt,
           lastViewedAt: now(),
         },
@@ -906,19 +998,22 @@ export class FocusBoardRepository {
       }
 
       const importedBoard = yield* importedBoardFromRecordEffect(record);
-      const { status } = yield* repositoryEffect("deleteImportedBoard.delete", () => record.delete());
-      yield* ensureSuccessfulStatusEffect("deleteImportedBoard", status);
-
       if (importedBoard.shareId && importedBoard.shareContextId) {
-        yield* this.notifyShareReceiptEffect({
+        yield* this.sendShareEventEffect({
           status: "removed",
           ownerDid: importedBoard.ownerDid,
+          recipientDid: this.connectedDid,
           boardId: importedBoard.boardId,
           boardContextId: importedBoard.boardContextId,
           shareId: importedBoard.shareId,
           shareContextId: importedBoard.shareContextId,
+          name: importedBoard.name,
+          description: importedBoard.description,
         });
       }
+
+      const { status } = yield* repositoryEffect("deleteImportedBoard.delete", () => record.delete());
+      yield* ensureSuccessfulStatusEffect("deleteImportedBoard", status);
     });
   }
 
@@ -1058,7 +1153,7 @@ export class FocusBoardRepository {
   subscribeShareReceiptsEffect(boardId: string, onChange: () => void) {
     return liveQuerySubscriptionEffect(
       "subscribeShareReceipts",
-      () => this.focus.records.subscribe("board/share/receipt", {
+      () => this.focus.records.subscribe("shareEvent", {
         filter: { tags: { boardId } },
       }),
       onChange,
@@ -1116,7 +1211,7 @@ export class FocusBoardRepository {
       return Effect.fail(repositoryError("ensureShareRequest")(new Error("Connected DID unavailable")));
     }
 
-    const data: FocusShareRequestData = {
+    const data: FocusShareEventData = {
       ownerDid: connectedDid,
       recipientDid: targetDid,
       boardId: board.id,
@@ -1130,13 +1225,14 @@ export class FocusBoardRepository {
     };
 
     return repositoryEffect("ensureShareRequest.create", async () => {
-      const { status, record } = await this.focus.records.create("shareRequest", {
+      const { status, record } = await this.focus.records.create("shareEvent", {
         data,
         recipient: targetDid,
-        store: false,
         tags: {
           ownerDid: connectedDid,
+          recipientDid: targetDid,
           boardId: board.id,
+          shareId: share.id,
           status: PENDING_SHARE_REQUEST_TAG,
         },
       });
@@ -1148,66 +1244,56 @@ export class FocusBoardRepository {
       return record;
     }).pipe(
       Effect.tap((record) => sendRecordToRecipientEffect(record, targetDid)),
-      Effect.flatMap(shareRequestFromRecordEffect),
+      Effect.flatMap((record) => shareEventFromRecordEffect(record).pipe(
+        Effect.map((event) => event as FocusShareRequest),
+      )),
     );
   }
 
-  private notifyShareReceiptEffect(input: {
-    status: FocusShareReceiptStatus;
+  private sendShareEventEffect(input: {
+    status: FocusShareEventStatus;
     ownerDid: string;
+    recipientDid?: string;
     boardId: string;
     boardContextId: string;
     shareId: string;
     shareContextId: string;
+    name: string;
+    description?: string;
   }) {
-    return this.sendShareReceiptEffect(input).pipe(
-      Effect.tapError((error) => logWarning("share receipt delivery failed", {
-        error: error instanceof Error ? error.message : String(error),
-        ownerDid: input.ownerDid,
-        boardId: input.boardId,
-      })),
-      Effect.asVoid,
-    );
-  }
-
-  private sendShareReceiptEffect(input: {
-    status: FocusShareReceiptStatus;
-    ownerDid: string;
-    boardId: string;
-    boardContextId: string;
-    shareId: string;
-    shareContextId: string;
-  }) {
-    const connectedDid = this.connectedDid;
-    if (!connectedDid) {
-      return Effect.fail(repositoryError("sendShareReceipt.connectedDid")(new Error("Connected DID unavailable. Reconnect and try again.")));
-    }
-
     return Effect.gen(this, function* () {
-      const ownerDid = yield* requireDidEffect("sendShareReceipt.ownerDid", input.ownerDid);
-      const recipientDid = yield* requireDidEffect("sendShareReceipt.connectedDid", connectedDid);
+      const ownerDid = yield* requireDidEffect("sendShareEvent.ownerDid", input.ownerDid);
+      const recipientDid = yield* requireDidEffect(
+        "sendShareEvent.recipientDid",
+        input.recipientDid ?? "",
+      );
+      const targetDid = input.status === "accepted" || input.status === "removed"
+        ? ownerDid
+        : recipientDid;
       const timestamp = now();
-      const data: FocusShareReceiptData = {
+      const data: FocusShareEventData = {
         ownerDid,
         recipientDid,
         boardId: input.boardId,
         boardContextId: input.boardContextId,
         shareId: input.shareId,
+        shareContextId: input.shareContextId,
+        name: input.name,
+        description: input.description,
         status: input.status,
-        acceptedAt: input.status === "accepted" ? timestamp : undefined,
-        removedAt: input.status === "removed" ? timestamp : undefined,
-        updatedAt: timestamp,
+        createdAt: timestamp,
       };
 
-      return yield* repositoryEffect("sendShareReceipt.create", async () => {
-        const { status, record } = await this.focus.records.create("board/share/receipt", {
+      return yield* repositoryEffect("sendShareEvent.create", async () => {
+        const { status, record } = await this.focus.records.create("shareEvent", {
           data,
-          parentContextId: input.shareContextId,
+          recipient: targetDid,
           store: false,
           tags: {
+            ownerDid,
+            recipientDid,
             boardId: input.boardId,
             shareId: input.shareId,
-            recipientDid,
             status: input.status,
           },
         });
@@ -1218,7 +1304,14 @@ export class FocusBoardRepository {
 
         return record;
       }).pipe(
-        Effect.tap((record) => sendRecordToRecipientEffect(record, ownerDid)),
+        Effect.tap((record) => sendRecordToRecipientEffect(record, targetDid)),
+        Effect.tapError((error) => logWarning("share event delivery failed", {
+          error: error instanceof Error ? error.message : String(error),
+          ownerDid,
+          recipientDid,
+          boardId: input.boardId,
+          status: input.status,
+        })),
         Effect.asVoid,
       );
     });
@@ -1255,6 +1348,19 @@ export class FocusBoardRepository {
         records[0] ? importedBoardFromRecordEffect(records[0]) : Effect.succeed(undefined)
       )),
     );
+  }
+
+  private deleteShareRecordEffect(shareId: string) {
+    return Effect.gen(this, function* () {
+      const record = yield* this.readShareRecordEffect(shareId);
+      if (!record) {
+        return;
+      }
+
+      const { status, record: deletedRecord } = yield* repositoryEffect("deleteShare.delete", () => record.delete());
+      yield* ensureSuccessfulStatusEffect("deleteShare", status);
+      yield* sendRecordToConnectedDwnEffect(deletedRecord);
+    });
   }
 
   private readImportedBoardRecordEffect(recordId: string) {

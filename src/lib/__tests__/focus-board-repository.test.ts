@@ -170,8 +170,7 @@ describe("FocusBoardRepository effects", () => {
       "Alice",
     ));
 
-    expect(focus.records.create).toHaveBeenCalledWith("shareRequest", expect.objectContaining({
-      store: false,
+    expect(focus.records.create).toHaveBeenCalledWith("shareEvent", expect.objectContaining({
       recipient: "did:example:alice",
     }));
     expect(requestRecord.send).toHaveBeenCalledWith("did:example:alice");
@@ -192,6 +191,8 @@ describe("FocusBoardRepository effects", () => {
       recipientDid: "did:example:alice",
       boardId: board.id,
       boardContextId: board.contextId,
+      shareId: "record-1",
+      shareContextId: "context-1",
       name: board.name,
       description: board.description,
       status: "pending",
@@ -229,7 +230,7 @@ describe("FocusBoardRepository effects", () => {
       recipient: "did:example:alice",
       tags: { did: "did:example:alice" },
     });
-    expect(focus.records.create).toHaveBeenNthCalledWith(2, "shareRequest", {
+    expect(focus.records.create).toHaveBeenNthCalledWith(2, "shareEvent", {
       data: expect.objectContaining({
         ownerDid: "did:example:owner",
         recipientDid: "did:example:alice",
@@ -242,10 +243,11 @@ describe("FocusBoardRepository effects", () => {
         status: "pending",
       }),
       recipient: "did:example:alice",
-      store: false,
       tags: {
         ownerDid: "did:example:owner",
+        recipientDid: "did:example:alice",
         boardId: board.id,
+        shareId: "record-1",
         status: "pending",
       },
     });
@@ -311,6 +313,8 @@ describe("FocusBoardRepository effects", () => {
       recipientDid: "did:example:alice",
       boardId: board.id,
       boardContextId: board.contextId,
+      shareId: "share-record",
+      shareContextId: "board-context/share-record",
       name: board.name,
       description: board.description,
       status: "pending",
@@ -323,6 +327,8 @@ describe("FocusBoardRepository effects", () => {
       recipientDid: "did:example:bob",
       boardId: "stale-board",
       boardContextId: "stale-board",
+      shareId: "stale-share",
+      shareContextId: "stale-board/stale-share",
       name: "Stale outbound",
       status: "pending",
       createdAt: "2026-06-21T00:00:00.000Z",
@@ -338,7 +344,7 @@ describe("FocusBoardRepository effects", () => {
 
     const requests = await runEnboxPromise(repository.listShareRequestsEffect());
 
-    expect(focus.records.query).toHaveBeenCalledWith("shareRequest", {
+    expect(focus.records.query).toHaveBeenCalledWith("shareEvent", {
       filter: {
         tags: { status: "pending" },
       },
@@ -347,7 +353,7 @@ describe("FocusBoardRepository effects", () => {
       expect.objectContaining({
         ownerDid: "did:example:owner",
         boardId: board.id,
-        recipient: "did:example:alice",
+        recipientDid: "did:example:alice",
       }),
     ]);
   });
@@ -359,6 +365,7 @@ describe("FocusBoardRepository effects", () => {
       boardContextId: board.contextId,
       name: board.name,
       description: board.description,
+      status: "active",
       importedAt: "2026-06-21T00:00:00.000Z",
       lastViewedAt: "2026-06-21T00:00:00.000Z",
     });
@@ -386,36 +393,12 @@ describe("FocusBoardRepository effects", () => {
         boardContextId: board.contextId,
         name: board.name,
         description: board.description,
+        status: "active",
       }),
       tags: { ownerDid: "did:example:owner", boardId: board.id },
     });
     expect(importedRecord.send).toHaveBeenCalledOnce();
     expect(imported).toMatchObject({ ownerDid: "did:example:owner", boardId: board.id });
-  });
-
-  it("rejects share requests that cannot notify the owner", async () => {
-    const repository = repositoryWithProtocols({ records: {} }, {}, {}, {
-      connectedDid: "did:example:alice",
-    });
-    const request: FocusShareRequest = {
-      id: "request-record",
-      contextId: "request-context",
-      recipient: "did:example:alice",
-      timestamp: "2026-06-21T00:00:00.000Z",
-      ownerDid: "did:example:owner",
-      boardId: board.id,
-      boardContextId: board.contextId,
-      name: board.name,
-      description: board.description,
-      status: "pending",
-      createdAt: "2026-06-21T00:00:00.000Z",
-    };
-
-    await expect(runEnboxPromise(repository.acceptShareRequestEffect(request))).rejects.toMatchObject({
-      _tag: "FocusBoardRepositoryError",
-      operation: "focusBoard.acceptShareRequest",
-      message: "This share request is missing status tracking data. Ask the owner to send a new share request.",
-    });
   });
 
   it("notifies the owner when a share request is accepted", async () => {
@@ -427,18 +410,21 @@ describe("FocusBoardRepository effects", () => {
       shareContextId: "board-context/share-record",
       name: board.name,
       description: board.description,
+      status: "active",
       importedAt: "2026-06-21T00:00:00.000Z",
       lastViewedAt: "2026-06-21T00:00:00.000Z",
     });
-    const receiptRecord = record({
+    const acceptedEventRecord = record({
       ownerDid: "did:example:owner",
       recipientDid: "did:example:alice",
       boardId: board.id,
       boardContextId: board.contextId,
       shareId: "share-record",
+      shareContextId: "board-context/share-record",
+      name: board.name,
+      description: board.description,
       status: "accepted",
-      acceptedAt: "2026-06-21T00:00:00.000Z",
-      updatedAt: "2026-06-21T00:00:00.000Z",
+      createdAt: "2026-06-21T00:00:00.000Z",
     });
     const focus = {
       records: {
@@ -448,7 +434,7 @@ describe("FocusBoardRepository effects", () => {
           .mockResolvedValueOnce({ records: [] }),
         create: vi.fn()
           .mockResolvedValueOnce({ ...status(202, "Accepted"), record: importedRecord })
-          .mockResolvedValueOnce({ ...status(202, "Accepted"), record: receiptRecord }),
+          .mockResolvedValueOnce({ ...status(202, "Accepted"), record: acceptedEventRecord }),
       },
     };
     const repository = repositoryWithProtocols(focus, {}, {}, {
@@ -457,9 +443,9 @@ describe("FocusBoardRepository effects", () => {
     const request: FocusShareRequest = {
       id: "request-record",
       contextId: "request-context",
-      recipient: "did:example:alice",
       timestamp: "2026-06-21T00:00:00.000Z",
       ownerDid: "did:example:owner",
+      recipientDid: "did:example:alice",
       boardId: board.id,
       boardContextId: board.contextId,
       shareId: "share-record",
@@ -478,30 +464,34 @@ describe("FocusBoardRepository effects", () => {
         boardId: board.id,
         shareId: "share-record",
         shareContextId: "board-context/share-record",
+        status: "active",
       }),
       tags: { ownerDid: "did:example:owner", boardId: board.id },
     });
-    expect(focus.records.create).toHaveBeenNthCalledWith(2, "board/share/receipt", {
+    expect(focus.records.create).toHaveBeenNthCalledWith(2, "shareEvent", {
       data: expect.objectContaining({
         ownerDid: "did:example:owner",
         recipientDid: "did:example:alice",
         boardId: board.id,
         boardContextId: board.contextId,
         shareId: "share-record",
+        shareContextId: "board-context/share-record",
+        name: board.name,
+        description: board.description,
         status: "accepted",
-        acceptedAt: expect.any(String),
-        updatedAt: expect.any(String),
+        createdAt: expect.any(String),
       }),
-      parentContextId: "board-context/share-record",
+      recipient: "did:example:owner",
       store: false,
       tags: {
+        ownerDid: "did:example:owner",
+        recipientDid: "did:example:alice",
         boardId: board.id,
         shareId: "share-record",
-        recipientDid: "did:example:alice",
         status: "accepted",
       },
     });
-    expect(receiptRecord.send).toHaveBeenCalledWith("did:example:owner");
+    expect(acceptedEventRecord.send).toHaveBeenCalledWith("did:example:owner");
   });
 
   it("fails share request acceptance when the owner receipt cannot be delivered", async () => {
@@ -513,18 +503,21 @@ describe("FocusBoardRepository effects", () => {
       shareContextId: "board-context/share-record",
       name: board.name,
       description: board.description,
+      status: "active",
       importedAt: "2026-06-21T00:00:00.000Z",
       lastViewedAt: "2026-06-21T00:00:00.000Z",
     });
-    const receiptRecord = record({
+    const acceptedEventRecord = record({
       ownerDid: "did:example:owner",
       recipientDid: "did:example:alice",
       boardId: board.id,
       boardContextId: board.contextId,
       shareId: "share-record",
+      shareContextId: "board-context/share-record",
+      name: board.name,
+      description: board.description,
       status: "accepted",
-      acceptedAt: "2026-06-21T00:00:00.000Z",
-      updatedAt: "2026-06-21T00:00:00.000Z",
+      createdAt: "2026-06-21T00:00:00.000Z",
     }, {
       send: vi.fn().mockRejectedValue(new Error("owner DWN unavailable")),
     });
@@ -536,7 +529,7 @@ describe("FocusBoardRepository effects", () => {
           .mockResolvedValueOnce({ records: [] }),
         create: vi.fn()
           .mockResolvedValueOnce({ ...status(202, "Accepted"), record: importedRecord })
-          .mockResolvedValueOnce({ ...status(202, "Accepted"), record: receiptRecord }),
+          .mockResolvedValueOnce({ ...status(202, "Accepted"), record: acceptedEventRecord }),
       },
     };
     const repository = repositoryWithProtocols(focus, {}, {}, {
@@ -545,9 +538,9 @@ describe("FocusBoardRepository effects", () => {
     const request: FocusShareRequest = {
       id: "request-record",
       contextId: "request-context",
-      recipient: "did:example:alice",
       timestamp: "2026-06-21T00:00:00.000Z",
       ownerDid: "did:example:owner",
+      recipientDid: "did:example:alice",
       boardId: board.id,
       boardContextId: board.contextId,
       shareId: "share-record",
@@ -563,7 +556,7 @@ describe("FocusBoardRepository effects", () => {
       operation: "focusBoard.sendRecordToRecipient",
       message: "owner DWN unavailable",
     });
-    expect(receiptRecord.send).toHaveBeenCalledWith("did:example:owner");
+    expect(acceptedEventRecord.send).toHaveBeenCalledWith("did:example:owner");
   });
 
   it("lists the latest receipt status for each share", async () => {
@@ -573,9 +566,10 @@ describe("FocusBoardRepository effects", () => {
       boardId: board.id,
       boardContextId: board.contextId,
       shareId: "share-record",
+      shareContextId: "board-context/share-record",
+      name: board.name,
       status: "accepted",
-      acceptedAt: "2026-06-21T00:00:00.000Z",
-      updatedAt: "2026-06-21T00:00:00.000Z",
+      createdAt: "2026-06-21T00:00:00.000Z",
     }, {
       id: "accepted-receipt",
       timestamp: "2026-06-21T00:00:00.000Z",
@@ -586,16 +580,31 @@ describe("FocusBoardRepository effects", () => {
       boardId: board.id,
       boardContextId: board.contextId,
       shareId: "share-record",
+      shareContextId: "board-context/share-record",
+      name: board.name,
       status: "removed",
-      removedAt: "2026-06-21T00:02:00.000Z",
-      updatedAt: "2026-06-21T00:02:00.000Z",
+      createdAt: "2026-06-21T00:02:00.000Z",
     }, {
       id: "removed-receipt",
       timestamp: "2026-06-21T00:02:00.000Z",
     });
+    const pendingReceipt = record({
+      ownerDid: "did:example:owner",
+      recipientDid: "did:example:alice",
+      boardId: board.id,
+      boardContextId: board.contextId,
+      shareId: "share-record",
+      shareContextId: "board-context/share-record",
+      name: board.name,
+      status: "pending",
+      createdAt: "2026-06-21T00:03:00.000Z",
+    }, {
+      id: "pending-receipt",
+      timestamp: "2026-06-21T00:03:00.000Z",
+    });
     const focus = {
       records: {
-        query: vi.fn().mockResolvedValue({ records: [acceptedReceipt, removedReceipt] }),
+        query: vi.fn().mockResolvedValue({ records: [acceptedReceipt, removedReceipt, pendingReceipt] }),
       },
     };
     const repository = repositoryWithProtocols(focus);
@@ -611,16 +620,130 @@ describe("FocusBoardRepository effects", () => {
       },
     ]));
 
-    expect(focus.records.query).toHaveBeenCalledWith("board/share/receipt", {
+    expect(focus.records.query).toHaveBeenCalledWith("shareEvent", {
       filter: { tags: { shareId: "share-record" } },
     });
     expect(receipts).toEqual([
       expect.objectContaining({
-        id: "removed-receipt",
+        id: "pending-receipt",
         shareId: "share-record",
-        status: "removed",
+        status: "pending",
       }),
     ]);
+  });
+
+  it("overlays revoked lifecycle events onto imported boards", async () => {
+    const importedRecord = record({
+      ownerDid: "did:example:owner",
+      boardId: board.id,
+      boardContextId: board.contextId,
+      shareId: "share-record",
+      shareContextId: "board-context/share-record",
+      name: board.name,
+      status: "active",
+      importedAt: "2026-06-21T00:00:00.000Z",
+    }, {
+      id: "imported-record",
+    });
+    const revokedEventRecord = record({
+      ownerDid: "did:example:owner",
+      recipientDid: "did:example:alice",
+      boardId: board.id,
+      boardContextId: board.contextId,
+      shareId: "share-record",
+      shareContextId: "board-context/share-record",
+      name: board.name,
+      status: "revoked",
+      createdAt: "2026-06-21T00:03:00.000Z",
+    }, {
+      id: "revoked-event",
+      timestamp: "2026-06-21T00:03:00.000Z",
+    });
+    const focus = {
+      records: {
+        query: vi.fn()
+          .mockResolvedValueOnce({ records: [importedRecord] })
+          .mockResolvedValueOnce({ records: [revokedEventRecord] }),
+      },
+    };
+    const repository = repositoryWithProtocols(focus);
+
+    const boards = await runEnboxPromise(repository.listImportedBoardsEffect());
+
+    expect(focus.records.query).toHaveBeenNthCalledWith(1, "importedBoard");
+    expect(focus.records.query).toHaveBeenNthCalledWith(2, "shareEvent");
+    expect(boards).toEqual([
+      expect.objectContaining({
+        id: "imported-record",
+        status: "revoked",
+      }),
+    ]);
+  });
+
+  it("notifies the recipient before revoking a share", async () => {
+    const shareRecord = record({
+      did: "did:example:alice",
+      alias: "Alice",
+      access: "read",
+      createdAt: "2026-06-21T00:00:00.000Z",
+    }, {
+      id: "share-record",
+      contextId: "board-context/share-record",
+      recipient: "did:example:alice",
+      delete: vi.fn().mockResolvedValue({
+        ...status(202, "Accepted"),
+        record: record({
+          did: "did:example:alice",
+          alias: "Alice",
+          access: "read",
+          createdAt: "2026-06-21T00:00:00.000Z",
+        }),
+      }),
+    });
+    const revokedEventRecord = record({
+      ownerDid: "did:example:owner",
+      recipientDid: "did:example:alice",
+      boardId: board.id,
+      boardContextId: board.contextId,
+      shareId: "share-record",
+      shareContextId: "board-context/share-record",
+      name: board.name,
+      description: board.description,
+      status: "revoked",
+      createdAt: "2026-06-21T00:01:00.000Z",
+    });
+    const focus = {
+      records: {
+        read: vi.fn().mockResolvedValue({ record: shareRecord }),
+        create: vi.fn().mockResolvedValue({ ...status(202, "Accepted"), record: revokedEventRecord }),
+      },
+    };
+    const repository = repositoryWithProtocols(focus, {}, {}, {
+      connectedDid: "did:example:owner",
+    });
+
+    await runEnboxPromise(repository.deleteShareEffect(board, "share-record"));
+
+    expect(focus.records.create).toHaveBeenCalledWith("shareEvent", {
+      data: expect.objectContaining({
+        ownerDid: "did:example:owner",
+        recipientDid: "did:example:alice",
+        boardId: board.id,
+        shareId: "share-record",
+        status: "revoked",
+      }),
+      recipient: "did:example:alice",
+      store: false,
+      tags: {
+        ownerDid: "did:example:owner",
+        recipientDid: "did:example:alice",
+        boardId: board.id,
+        shareId: "share-record",
+        status: "revoked",
+      },
+    });
+    expect(revokedEventRecord.send).toHaveBeenCalledWith("did:example:alice");
+    expect(shareRecord.delete).toHaveBeenCalledOnce();
   });
 
   it("removes imported board markers locally without sending a remote delete", async () => {
@@ -629,6 +752,7 @@ describe("FocusBoardRepository effects", () => {
       boardId: board.id,
       boardContextId: board.contextId,
       name: board.name,
+      status: "active",
       importedAt: "2026-06-21T00:00:00.000Z",
     });
     const importedRecord = record({
@@ -636,6 +760,7 @@ describe("FocusBoardRepository effects", () => {
       boardId: board.id,
       boardContextId: board.contextId,
       name: board.name,
+      status: "active",
       importedAt: "2026-06-21T00:00:00.000Z",
     }, {
       delete: vi.fn().mockResolvedValue({ ...status(202, "Accepted"), record: deletedRecord }),
@@ -664,6 +789,7 @@ describe("FocusBoardRepository effects", () => {
       shareId: "share-record",
       shareContextId: "board-context/share-record",
       name: board.name,
+      status: "active",
       importedAt: "2026-06-21T00:00:00.000Z",
     });
     const importedRecord = record({
@@ -673,24 +799,26 @@ describe("FocusBoardRepository effects", () => {
       shareId: "share-record",
       shareContextId: "board-context/share-record",
       name: board.name,
+      status: "active",
       importedAt: "2026-06-21T00:00:00.000Z",
     }, {
       delete: vi.fn().mockResolvedValue({ ...status(202, "Accepted"), record: deletedRecord }),
     });
-    const receiptRecord = record({
+    const removedEventRecord = record({
       ownerDid: "did:example:owner",
       recipientDid: "did:example:alice",
       boardId: board.id,
       boardContextId: board.contextId,
       shareId: "share-record",
+      shareContextId: "board-context/share-record",
+      name: board.name,
       status: "removed",
-      removedAt: "2026-06-21T00:00:00.000Z",
-      updatedAt: "2026-06-21T00:00:00.000Z",
+      createdAt: "2026-06-21T00:00:00.000Z",
     });
     const focus = {
       records: {
         read: vi.fn().mockResolvedValue({ record: importedRecord }),
-        create: vi.fn().mockResolvedValue({ ...status(202, "Accepted"), record: receiptRecord }),
+        create: vi.fn().mockResolvedValue({ ...status(202, "Accepted"), record: removedEventRecord }),
       },
     };
     const repository = repositoryWithProtocols(focus, {}, {}, {
@@ -701,27 +829,29 @@ describe("FocusBoardRepository effects", () => {
 
     expect(importedRecord.delete).toHaveBeenCalledOnce();
     expect(deletedRecord.send).not.toHaveBeenCalled();
-    expect(focus.records.create).toHaveBeenCalledWith("board/share/receipt", {
+    expect(focus.records.create).toHaveBeenCalledWith("shareEvent", {
       data: expect.objectContaining({
         ownerDid: "did:example:owner",
         recipientDid: "did:example:alice",
         boardId: board.id,
         boardContextId: board.contextId,
         shareId: "share-record",
+        shareContextId: "board-context/share-record",
+        name: board.name,
         status: "removed",
-        removedAt: expect.any(String),
-        updatedAt: expect.any(String),
+        createdAt: expect.any(String),
       }),
-      parentContextId: "board-context/share-record",
+      recipient: "did:example:owner",
       store: false,
       tags: {
+        ownerDid: "did:example:owner",
+        recipientDid: "did:example:alice",
         boardId: board.id,
         shareId: "share-record",
-        recipientDid: "did:example:alice",
         status: "removed",
       },
     });
-    expect(receiptRecord.send).toHaveBeenCalledWith("did:example:owner");
+    expect(removedEventRecord.send).toHaveBeenCalledWith("did:example:owner");
   });
 
   it("fails effects with repository tagged errors on SDK failures", async () => {

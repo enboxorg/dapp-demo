@@ -63,6 +63,9 @@ export const FocusBoardDomainEventSchema = Schema.Union(
     type: Schema.Literal("shareRequestsChanged"),
   }),
   Schema.Struct({
+    type: Schema.Literal("shareLifecycleChanged"),
+  }),
+  Schema.Struct({
     type: Schema.Literal("ownedBoardChanged"),
     boardContextId: Schema.String,
   }),

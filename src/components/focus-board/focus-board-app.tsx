@@ -101,9 +101,10 @@ export const FocusBoardApp = () => {
   const activeOwnedBoard = activeRef?.kind === "owned" ? activeBoard as FocusBoard | undefined : undefined;
   const activeImportedBoard = activeRef?.kind === "imported" ? activeBoard as ImportedFocusBoard | undefined : undefined;
   const isReadOnly = activeRef?.kind === "imported";
+  const activeImportedBoardAvailable = !activeImportedBoard || activeImportedBoard.status === "active";
   const pendingShareRequests = useMemo(
     () => shareRequests.filter((request) => !importedBoards.some((board) => (
-      board.ownerDid === request.ownerDid && board.boardId === request.boardId
+      board.status === "active" && board.ownerDid === request.ownerDid && board.boardId === request.boardId
     ))),
     [importedBoards, shareRequests],
   );
@@ -224,6 +225,12 @@ export const FocusBoardApp = () => {
       }
     } else {
       const board = activeBoard as ImportedFocusBoard;
+      if (board.status !== "active") {
+        setTasks([]);
+        setShares([]);
+        setShareReceipts([]);
+        return;
+      }
       const nextTasks = await runEnboxPromise(repository.listRemoteTasks(board.ownerDid, board.boardContextId));
       setTasks(nextTasks);
       setShares([]);
@@ -276,11 +283,31 @@ export const FocusBoardApp = () => {
   }, [handleAppError, loadShareRequests, repository]);
 
   useEffect(() => {
+    if (!repository) {
+      return;
+    }
+
+    return startEffectStream(
+      repository.shareLifecycleEvents(),
+      () => {
+        loadBoards().catch((error) => handleAppError("Board refresh failed", error));
+        loadShareRequests().catch((error) => handleAppError("Share request refresh failed", error));
+        loadActiveBoard().catch((error) => handleAppError("Active board refresh failed", error));
+      },
+      (error) => console.info("Share lifecycle subscription unavailable", error),
+    );
+  }, [handleAppError, loadActiveBoard, loadBoards, loadShareRequests, repository]);
+
+  useEffect(() => {
     loadActiveBoard().catch((error) => handleAppError("Board unavailable", error));
   }, [handleAppError, loadActiveBoard]);
 
   useEffect(() => {
     if (!repository || !activeBoard || !activeRef) {
+      return;
+    }
+
+    if (activeRef.kind === "imported" && (activeBoard as ImportedFocusBoard).status !== "active") {
       return;
     }
 
@@ -473,9 +500,12 @@ export const FocusBoardApp = () => {
   };
 
   const removeShare = async (shareId: string) => {
+    if (!activeOwnedBoard) {
+      return;
+    }
     setLoading(true);
     try {
-      await runEnboxPromise(repository.deleteShare(shareId));
+      await runEnboxPromise(repository.deleteShare(activeOwnedBoard, shareId));
       await loadActiveBoard();
       toastSuccess("Share removed");
     } catch (error) {
@@ -607,7 +637,7 @@ export const FocusBoardApp = () => {
                   key={board.id}
                   active={activeRef?.kind === "imported" && activeRef.id === board.id}
                   name={board.name}
-                  description={shortDid(board.ownerDid)}
+                  description={importedBoardDescription(board)}
                   icon={<EyeIcon className="h-4 w-4" />}
                   onClick={() => setActiveRef({ kind: "imported", id: board.id })}
                 />
@@ -667,6 +697,9 @@ export const FocusBoardApp = () => {
                     )}
                     {!isReadOnly && <span className="rounded-sm bg-muted px-2 py-1">{shares.length} shares</span>}
                     {isReadOnly && activeImportedBoard && <span className="rounded-sm bg-muted px-2 py-1">{shortDid(activeImportedBoard.ownerDid)}</span>}
+                    {isReadOnly && activeImportedBoard && activeImportedBoard.status !== "active" && (
+                      <span className="rounded-sm bg-muted px-2 py-1">{importedBoardStatusLabel(activeImportedBoard.status)}</span>
+                    )}
                   </div>
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -714,8 +747,18 @@ export const FocusBoardApp = () => {
                   />
                 ))}
                 {rootTasks.length === 0 && (
-                  <div className="flex min-h-48 items-center justify-center rounded-md border border-dashed text-sm text-muted-foreground">
-                    {hiddenCompletedTaskCount > 0 ? "Completed tasks are hidden" : isReadOnly ? "No shared tasks available" : "No tasks yet"}
+                  <div className="flex min-h-48 flex-col items-center justify-center gap-3 rounded-md border border-dashed p-4 text-center text-sm text-muted-foreground">
+                    <span>
+                      {hiddenCompletedTaskCount > 0
+                        ? "Completed tasks are hidden"
+                        : importedBoardUnavailableMessage(activeImportedBoard) ?? (isReadOnly ? "No shared tasks available" : "No tasks yet")}
+                    </span>
+                    {activeImportedBoard && !activeImportedBoardAvailable && (
+                      <Button variant="outline" size="sm" onClick={() => removeImportedBoard(activeImportedBoard)} disabled={loading}>
+                        <Trash2Icon className="mr-2 h-4 w-4" />
+                        Remove Import
+                      </Button>
+                    )}
                   </div>
                 )}
               </div>
@@ -950,8 +993,34 @@ function SectionHeader({ title, count, icon, action }: {
   );
 }
 
+function importedBoardStatusLabel(status: ImportedFocusBoard["status"]) {
+  if (status === "revoked") {
+    return "Access revoked";
+  }
+  if (status === "deleted") {
+    return "Deleted by owner";
+  }
+  return "Active";
+}
+
+function importedBoardDescription(board: ImportedFocusBoard) {
+  return board.status === "active"
+    ? shortDid(board.ownerDid)
+    : `${importedBoardStatusLabel(board.status)} · ${shortDid(board.ownerDid)}`;
+}
+
+function importedBoardUnavailableMessage(board?: ImportedFocusBoard) {
+  if (!board || board.status === "active") {
+    return undefined;
+  }
+  if (board.status === "revoked") {
+    return "The owner removed your access to this board. You can remove it from your imported list.";
+  }
+  return "The owner deleted this board. You can remove it from your imported list.";
+}
+
 function ShareStatus({ receipt }: { receipt?: FocusShareReceipt }) {
-  if (!receipt) {
+  if (!receipt || receipt.status === "pending") {
     return (
       <div className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
         <CircleIcon className="h-3 w-3" />

@@ -31,19 +31,7 @@ export const FocusShareDataSchema = Schema.Struct({
 });
 export type FocusShareData = typeof FocusShareDataSchema.Type;
 
-export const FocusShareRequestDataSchema = Schema.Struct({
-  ownerDid: Schema.String,
-  recipientDid: Schema.optional(Schema.String),
-  boardId: Schema.String,
-  boardContextId: Schema.String,
-  shareId: Schema.optional(Schema.String),
-  shareContextId: Schema.optional(Schema.String),
-  name: Schema.String,
-  description: Schema.optional(Schema.String),
-  status: Schema.Literal("pending"),
-  createdAt: Schema.String,
-});
-export type FocusShareRequestData = typeof FocusShareRequestDataSchema.Type;
+export type ImportedBoardStatus = "active" | "revoked" | "deleted";
 
 export const ImportedBoardDataSchema = Schema.Struct({
   ownerDid: Schema.String,
@@ -53,32 +41,33 @@ export const ImportedBoardDataSchema = Schema.Struct({
   shareContextId: Schema.optional(Schema.String),
   name: Schema.String,
   description: Schema.optional(Schema.String),
+  status: Schema.Literal("active", "revoked", "deleted"),
   importedAt: Schema.String,
   lastViewedAt: Schema.optional(Schema.String),
 });
 export type ImportedBoardData = typeof ImportedBoardDataSchema.Type;
 
-export type FocusShareReceiptStatus = "accepted" | "removed";
+export type FocusShareEventStatus = "pending" | "accepted" | "removed" | "revoked" | "deleted";
 
-export const FocusShareReceiptDataSchema = Schema.Struct({
+export const FocusShareEventDataSchema = Schema.Struct({
   ownerDid: Schema.String,
   recipientDid: Schema.String,
   boardId: Schema.String,
   boardContextId: Schema.String,
   shareId: Schema.String,
-  status: Schema.Literal("accepted", "removed"),
-  acceptedAt: Schema.optional(Schema.String),
-  removedAt: Schema.optional(Schema.String),
-  updatedAt: Schema.String,
+  shareContextId: Schema.String,
+  name: Schema.String,
+  description: Schema.optional(Schema.String),
+  status: Schema.Literal("pending", "accepted", "removed", "revoked", "deleted"),
+  createdAt: Schema.String,
 });
-export type FocusShareReceiptData = typeof FocusShareReceiptDataSchema.Type;
+export type FocusShareEventData = typeof FocusShareEventDataSchema.Type;
 
 export type FocusBoardSchemaMap = {
   board: FocusBoardData;
   task: FocusTaskData;
   share: FocusShareData;
-  receipt: FocusShareReceiptData;
-  shareRequest: FocusShareRequestData;
+  shareEvent: FocusShareEventData;
   importedBoard: ImportedBoardData;
 };
 
@@ -101,12 +90,8 @@ export const FocusBoardDefinition = {
       schema: "https://enbox.org/schemas/focus-board/share",
       dataFormats: ["application/json"],
     },
-    receipt: {
-      schema: "https://enbox.org/schemas/focus-board/share-receipt",
-      dataFormats: ["application/json"],
-    },
-    shareRequest: {
-      schema: "https://enbox.org/schemas/focus-board/share-request",
+    shareEvent: {
+      schema: "https://enbox.org/schemas/focus-board/share-event",
       dataFormats: ["application/json"],
     },
     importedBoard: {
@@ -145,32 +130,20 @@ export const FocusBoardDefinition = {
           $allowUndefinedTags: false,
           did: { type: "string" },
         },
-        receipt: {
-          $actions: [
-            { who: "recipient", of: "board/share", can: ["create", "read"] },
-            { who: "author", of: "board/share", can: ["read"] },
-          ],
-          $tags: {
-            $requiredTags: ["boardId", "shareId", "recipientDid", "status"],
-            $allowUndefinedTags: false,
-            boardId: { type: "string" },
-            shareId: { type: "string" },
-            recipientDid: { type: "string" },
-            status: { type: "string", enum: ["accepted", "removed"] },
-          },
-        },
       },
     },
-    shareRequest: {
+    shareEvent: {
       $actions: [
         { who: "anyone", can: ["create"] },
       ],
       $tags: {
-        $requiredTags: ["ownerDid", "boardId", "status"],
+        $requiredTags: ["ownerDid", "recipientDid", "boardId", "shareId", "status"],
         $allowUndefinedTags: false,
         ownerDid: { type: "string" },
+        recipientDid: { type: "string" },
         boardId: { type: "string" },
-        status: { type: "string", enum: ["pending"] },
+        shareId: { type: "string" },
+        status: { type: "string", enum: ["pending", "accepted", "removed", "revoked", "deleted"] },
       },
     },
     importedBoard: {
