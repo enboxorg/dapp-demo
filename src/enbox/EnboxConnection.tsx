@@ -1,5 +1,6 @@
 import { ChevronDownIcon, CopyIcon, LogInIcon, Loader2Icon, LogOutIcon, UserIcon, WalletCardsIcon } from "lucide-react";
 import { useState } from "react";
+import { createPortal } from "react-dom";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -153,18 +154,26 @@ export const EnboxConnection = ({
   );
 };
 
-const ConnectionOption = ({ setIsOpen }: { setIsOpen: (isOpen:boolean) => void}) => {
-  return (
+const ConnectionOption = ({ setIsOpen }: { setIsOpen: (isOpen: boolean) => void }) => {
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex min-h-dvh items-center justify-center overflow-y-auto bg-black/60 p-4 backdrop-blur-sm sm:p-6"
       onClick={(event) => {
         if (event.target === event.currentTarget) {
           setIsOpen(false);
         }
       }}
     >
-      <ConnectSelector close={() => setIsOpen(false)} />
-    </div>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="connect-dialog-title"
+        className="w-full max-w-md"
+      >
+        <ConnectSelector close={() => setIsOpen(false)} />
+      </div>
+    </div>,
+    document.body,
   );
 };
 

@@ -40,16 +40,16 @@ const ConnectSelector: React.FC<ConnectSelectorProps> = ({ close }) => {
   };
 
   return (
-    <div className="w-full max-w-sm rounded-xl border border-border bg-card shadow-2xl">
+    <div className="max-h-[calc(100dvh-2rem)] w-full overflow-y-auto rounded-lg border border-border bg-card shadow-2xl">
       {state === "loading" ? (
-        <div className="flex flex-col items-center justify-center px-6 py-16">
+        <div className="flex min-h-56 flex-col items-center justify-center px-6 py-12">
           <Loader2Icon className="mb-3 h-8 w-8 animate-spin text-primary" />
           <p className="text-sm text-muted-foreground">Connecting...</p>
         </div>
       ) : (
         <div className="p-6">
           <div className="mb-5 flex items-center justify-between">
-            <h2 className="text-lg font-semibold">Connect</h2>
+            <h2 id="connect-dialog-title" className="text-lg font-semibold">Connect</h2>
             <button
               type="button"
               className="rounded-md p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
