@@ -104,7 +104,7 @@ export const FocusBoardApp = () => {
   const activeImportedBoardAvailable = !activeImportedBoard || activeImportedBoard.status === "active";
   const pendingShareRequests = useMemo(
     () => shareRequests.filter((request) => !importedBoards.some((board) => (
-      board.status === "active" && board.ownerDid === request.ownerDid && board.boardId === request.boardId
+      board.ownerDid === request.ownerDid && board.boardId === request.boardId
     ))),
     [importedBoards, shareRequests],
   );

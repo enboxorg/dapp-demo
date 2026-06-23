@@ -2,7 +2,7 @@ import { defineProtocol } from "@enbox/api";
 import type { ProtocolDefinition } from "@enbox/dwn-sdk-js";
 import { Schema } from "effect";
 
-export const FOCUS_BOARD_PROTOCOL_URI = "https://enbox.org/protocols/focus-board/v2";
+export const FOCUS_BOARD_PROTOCOL_URI = "https://enbox.org/protocols/focus-board";
 
 export const FocusBoardDataSchema = Schema.Struct({
   name: Schema.String,

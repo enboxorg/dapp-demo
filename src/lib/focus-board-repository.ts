@@ -328,6 +328,38 @@ function latestShareEvents(events: FocusShareEvent[]) {
   return Array.from(byShare.values());
 }
 
+function importedBoardLifecycleRank(status: ImportedFocusBoard["status"]) {
+  switch (status) {
+    case "deleted":
+      return 3;
+    case "revoked":
+      return 2;
+    case "active":
+      return 1;
+  }
+}
+
+function chooseImportedBoard(current: ImportedFocusBoard, candidate: ImportedFocusBoard) {
+  const currentRank = importedBoardLifecycleRank(current.status);
+  const candidateRank = importedBoardLifecycleRank(candidate.status);
+  if (candidateRank !== currentRank) {
+    return candidateRank > currentRank ? candidate : current;
+  }
+  return candidate.timestamp > current.timestamp ? candidate : current;
+}
+
+function dedupeImportedBoards(boards: ImportedFocusBoard[]) {
+  const byBoard = new Map<string, ImportedFocusBoard>();
+
+  for (const board of boards) {
+    const key = `${board.ownerDid}:${board.boardId}`;
+    const current = byBoard.get(key);
+    byBoard.set(key, current ? chooseImportedBoard(current, board) : board);
+  }
+
+  return Array.from(byBoard.values());
+}
+
 function applyShareLifecycleToImportedBoards(
   boards: ImportedFocusBoard[],
   events: FocusShareEvent[],
@@ -337,11 +369,11 @@ function applyShareLifecycleToImportedBoards(
   )));
 
   if (lifecycleEvents.length === 0) {
-    return boards;
+    return dedupeImportedBoards(boards);
   }
 
   const eventsByShareId = new Map(lifecycleEvents.map((event) => [event.shareId, event]));
-  return boards.map((board) => {
+  return dedupeImportedBoards(boards.map((board) => {
     if (!board.shareId) {
       return board;
     }
@@ -358,7 +390,7 @@ function applyShareLifecycleToImportedBoards(
       description: event.description,
       status,
     };
-  });
+  }));
 }
 
 function getErrorMessage(error: unknown) {
@@ -884,20 +916,19 @@ export class FocusBoardRepository {
         return [];
       }
 
-      const { records } = await this.focus.records.query("shareEvent", {
-        filter: {
-          tags: { status: PENDING_SHARE_REQUEST_TAG },
-        },
-      });
+      const { records } = await this.focus.records.query("shareEvent");
 
       return records;
     }).pipe(
       Effect.flatMap((records) => Effect.forEach(records, shareEventFromRecordEffect)),
       Effect.map((events) => events
+        .filter((event) => event.recipientDid === this.connectedDid && event.ownerDid !== this.connectedDid)),
+      Effect.map(latestShareEvents),
+      Effect.map((events) => events
         .map(asShareRequest)
         .filter((event): event is FocusShareRequest => !!event)),
       Effect.map((requests) => dedupeShareRequests(
-        requests.filter((request) => request.ownerDid !== this.connectedDid),
+        requests,
       )),
     );
   }
@@ -1290,7 +1321,6 @@ export class FocusBoardRepository {
         const { status, record } = await this.focus.records.create("shareEvent", {
           data,
           recipient: targetDid,
-          store: false,
           tags: {
             ownerDid,
             recipientDid,

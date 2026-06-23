@@ -44,8 +44,8 @@ const DEFAULT_ENBOX_APP_CONFIG = {
     "https://dev.aws.dwn.enbox.id",
     "https://enbox-dwn.fly.dev",
   ],
-  authDataPath: "DATA/ENBOX_FOCUS_BOARDS_DAPP_V2",
-  authStoragePrefix: "enbox:focus-boards:v2:",
+  authDataPath: "DATA/ENBOX_FOCUS_BOARDS_DAPP",
+  authStoragePrefix: "enbox:focus-boards:",
 } satisfies EnboxAppConfig;
 
 export function readEnboxAppConfig(env: Record<string, unknown> = import.meta.env): EnboxAppConfig {
