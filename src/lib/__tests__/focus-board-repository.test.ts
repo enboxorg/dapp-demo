@@ -438,6 +438,94 @@ describe("FocusBoardRepository effects", () => {
     expect(imported).toMatchObject({ ownerDid: "did:example:owner", boardId: board.id });
   });
 
+  it("reactivates an inactive imported board when a new share request is accepted", async () => {
+    const inactiveImportedRecord = record({
+      ownerDid: "did:example:owner",
+      boardId: board.id,
+      boardContextId: board.contextId,
+      shareId: "share-old",
+      shareContextId: "board-context/share-old",
+      name: board.name,
+      description: board.description,
+      status: "revoked",
+      importedAt: "2026-06-21T00:00:00.000Z",
+    }, {
+      id: "inactive-import",
+      timestamp: "2026-06-21T00:01:00.000Z",
+    });
+    const updatedImportedRecord = record({
+      ownerDid: "did:example:owner",
+      boardId: board.id,
+      boardContextId: board.contextId,
+      shareId: "share-new",
+      shareContextId: "board-context/share-new",
+      name: board.name,
+      description: board.description,
+      status: "active",
+      importedAt: "2026-06-21T00:00:00.000Z",
+      lastViewedAt: "2026-06-21T00:02:00.000Z",
+    }, {
+      id: "inactive-import",
+      timestamp: "2026-06-21T00:02:00.000Z",
+    });
+    inactiveImportedRecord.update = vi.fn().mockResolvedValue({
+      ...status(202, "Accepted"),
+      record: updatedImportedRecord,
+    });
+    const acceptedEventRecord = record({
+      ownerDid: "did:example:owner",
+      recipientDid: "did:example:alice",
+      boardId: board.id,
+      boardContextId: board.contextId,
+      shareId: "share-new",
+      shareContextId: "board-context/share-new",
+      name: board.name,
+      description: board.description,
+      status: "accepted",
+      createdAt: "2026-06-21T00:02:00.000Z",
+    });
+    const focus = {
+      records: {
+        query: vi.fn()
+          .mockResolvedValueOnce({ records: [] })
+          .mockResolvedValueOnce({ records: [] })
+          .mockResolvedValueOnce({ records: [inactiveImportedRecord] }),
+        read: vi.fn().mockResolvedValue({ record: inactiveImportedRecord }),
+        create: vi.fn().mockResolvedValue({ ...status(202, "Accepted"), record: acceptedEventRecord }),
+      },
+    };
+    const repository = repositoryWithProtocols(focus, {}, {}, {
+      connectedDid: "did:example:alice",
+    });
+
+    const imported = await runEnboxPromise(repository.importSharedBoardEffect("did:example:owner", board.id, {
+      boardContextId: board.contextId,
+      name: board.name,
+      description: board.description,
+      shareId: "share-new",
+      shareContextId: "board-context/share-new",
+    }));
+
+    expect(focus.records.read).toHaveBeenCalledWith("importedBoard", {
+      filter: { recordId: "inactive-import" },
+    });
+    expect(inactiveImportedRecord.update).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        shareId: "share-new",
+        shareContextId: "board-context/share-new",
+        status: "active",
+      }),
+      tags: { ownerDid: "did:example:owner", boardId: board.id },
+    });
+    expect(updatedImportedRecord.send).toHaveBeenCalledOnce();
+    expect(acceptedEventRecord.send).toHaveBeenCalledWith("did:example:owner");
+    expect(imported).toMatchObject({
+      id: "inactive-import",
+      shareId: "share-new",
+      status: "active",
+    });
+  });
+
   it("notifies the owner when a share request is accepted", async () => {
     const importedRecord = record({
       ownerDid: "did:example:owner",

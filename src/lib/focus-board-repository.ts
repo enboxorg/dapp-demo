@@ -1409,9 +1409,8 @@ export class FocusBoardRepository {
     return repositoryEffect("findImportedBoard", () => this.focus.records.query("importedBoard", {
       filter: { tags: { ownerDid, boardId } },
     })).pipe(
-      Effect.flatMap(({ records }) => (
-        records[0] ? importedBoardFromRecordEffect(records[0]) : Effect.succeed(undefined)
-      )),
+      Effect.flatMap(({ records }) => Effect.forEach(records, importedBoardFromRecordEffect)),
+      Effect.map((boards) => dedupeImportedBoards(boards)[0]),
     );
   }
 

@@ -26,6 +26,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { copyToClipboardEffect } from "@/lib/browser-effects";
 import { DEFAULT_DAPP_SETTINGS, useDappSettings, type TaskDensity } from "@/lib/dapp-settings";
+import { pendingShareRequestsForImportState } from "@/lib/focus-board-share-state";
 import { cn, toastError, toastSuccess } from "@/lib/utils";
 import {
   FocusBoardRepository,
@@ -104,9 +105,7 @@ export const FocusBoardApp = () => {
   const isReadOnly = activeRef?.kind === "imported";
   const activeImportedBoardAvailable = !activeImportedBoard || activeImportedBoard.status === "active";
   const pendingShareRequests = useMemo(
-    () => shareRequests.filter((request) => !importedBoards.some((board) => (
-      board.ownerDid === request.ownerDid && board.boardId === request.boardId
-    ))),
+    () => pendingShareRequestsForImportState(shareRequests, importedBoards),
     [importedBoards, shareRequests],
   );
   const shareReceiptsByShareId = useMemo(() => {
