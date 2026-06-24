@@ -315,12 +315,37 @@ function latestShareReceipts(receipts: FocusShareReceipt[]) {
 
   for (const receipt of receipts) {
     const current = byShare.get(receipt.shareId);
-    if (!current || receipt.timestamp > current.timestamp) {
+    if (!current || compareShareReceipt(receipt, current) > 0) {
       byShare.set(receipt.shareId, receipt);
     }
   }
 
   return Array.from(byShare.values());
+}
+
+function shareReceiptRank(status: FocusShareReceipt["status"]) {
+  switch (status) {
+    case "removed":
+      return 3;
+    case "accepted":
+      return 2;
+    case "pending":
+      return 1;
+  }
+}
+
+function compareShareReceipt(candidate: FocusShareReceipt, current: FocusShareReceipt) {
+  const rankDelta = shareReceiptRank(candidate.status) - shareReceiptRank(current.status);
+  if (rankDelta !== 0) {
+    return rankDelta;
+  }
+
+  const createdAtDelta = candidate.createdAt.localeCompare(current.createdAt);
+  if (createdAtDelta !== 0) {
+    return createdAtDelta;
+  }
+
+  return candidate.timestamp.localeCompare(current.timestamp);
 }
 
 function latestShareEvents(events: FocusShareEvent[]) {

@@ -749,9 +749,65 @@ describe("FocusBoardRepository effects", () => {
     });
     expect(receipts).toEqual([
       expect.objectContaining({
-        id: "pending-receipt",
+        id: "removed-receipt",
         shareId: "share-record",
-        status: "pending",
+        status: "removed",
+      }),
+    ]);
+  });
+
+  it("keeps accepted receipt status above a later duplicate pending event", async () => {
+    const acceptedReceipt = record({
+      ownerDid: "did:example:owner",
+      recipientDid: "did:example:alice",
+      boardId: board.id,
+      boardContextId: board.contextId,
+      shareId: "share-record",
+      shareContextId: "board-context/share-record",
+      name: board.name,
+      status: "accepted",
+      createdAt: "2026-06-21T00:01:00.000Z",
+    }, {
+      id: "accepted-receipt",
+      timestamp: "2026-06-21T00:01:00.000Z",
+    });
+    const pendingReceipt = record({
+      ownerDid: "did:example:owner",
+      recipientDid: "did:example:alice",
+      boardId: board.id,
+      boardContextId: board.contextId,
+      shareId: "share-record",
+      shareContextId: "board-context/share-record",
+      name: board.name,
+      status: "pending",
+      createdAt: "2026-06-21T00:02:00.000Z",
+    }, {
+      id: "pending-receipt",
+      timestamp: "2026-06-21T00:02:00.000Z",
+    });
+    const focus = {
+      records: {
+        query: vi.fn().mockResolvedValue({ records: [acceptedReceipt, pendingReceipt] }),
+      },
+    };
+    const repository = repositoryWithProtocols(focus);
+
+    const receipts = await runEnboxPromise(repository.listShareReceiptsEffect([
+      {
+        id: "share-record",
+        contextId: "board-context/share-record",
+        timestamp: "2026-06-21T00:00:00.000Z",
+        did: "did:example:alice",
+        access: "read",
+        createdAt: "2026-06-21T00:00:00.000Z",
+      },
+    ]));
+
+    expect(receipts).toEqual([
+      expect.objectContaining({
+        id: "accepted-receipt",
+        shareId: "share-record",
+        status: "accepted",
       }),
     ]);
   });
