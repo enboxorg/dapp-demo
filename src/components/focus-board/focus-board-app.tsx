@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   CheckCircle2Icon,
   CircleIcon,
@@ -82,6 +82,7 @@ export const FocusBoardApp = () => {
   const [taskDialogOpen, setTaskDialogOpen] = useState(false);
   const [shareDialogOpen, setShareDialogOpen] = useState(false);
   const [reconnectRequired, setReconnectRequired] = useState(false);
+  const activeBoardLoadToken = useRef(0);
 
   const defaultBoardName = settings.defaultBoardName.trim() || DEFAULT_DAPP_SETTINGS.defaultBoardName;
   const [newBoardName, setNewBoardName] = useState(defaultBoardName);
@@ -134,6 +135,13 @@ export const FocusBoardApp = () => {
       setReconnectRequired(true);
     }
     toastError(message, error);
+  }, []);
+
+  const clearActiveBoardData = useCallback(() => {
+    activeBoardLoadToken.current += 1;
+    setTasks([]);
+    setShares([]);
+    setShareReceipts([]);
   }, []);
 
   const rootTasks = useMemo(
@@ -202,10 +210,20 @@ export const FocusBoardApp = () => {
   }, [repository]);
 
   const loadActiveBoard = useCallback(async () => {
-    if (!repository || !activeBoard || !activeRef) {
+    const loadToken = activeBoardLoadToken.current + 1;
+    activeBoardLoadToken.current = loadToken;
+    const isCurrentLoad = () => activeBoardLoadToken.current === loadToken;
+    const clearIfCurrent = () => {
+      if (!isCurrentLoad()) {
+        return;
+      }
       setTasks([]);
       setShares([]);
       setShareReceipts([]);
+    };
+
+    if (!repository || !activeBoard || !activeRef) {
+      clearIfCurrent();
       return;
     }
 
@@ -215,28 +233,41 @@ export const FocusBoardApp = () => {
         runEnboxPromise(repository.listTasks(board.contextId)),
         runEnboxPromise(repository.listShares(board.contextId)),
       ]);
+      if (!isCurrentLoad()) {
+        return;
+      }
       setTasks(nextTasks);
       setShares(nextShares);
       try {
-        setShareReceipts(await runEnboxPromise(repository.listShareReceipts(nextShares)));
+        const nextShareReceipts = await runEnboxPromise(repository.listShareReceipts(nextShares));
+        if (!isCurrentLoad()) {
+          return;
+        }
+        setShareReceipts(nextShareReceipts);
       } catch (error) {
+        if (!isCurrentLoad()) {
+          return;
+        }
         setShareReceipts([]);
         console.info("Share receipt status unavailable", error);
       }
     } else {
       const board = activeBoard as ImportedFocusBoard;
       if (board.status !== "active") {
-        setTasks([]);
-        setShares([]);
-        setShareReceipts([]);
+        clearIfCurrent();
         return;
       }
       const nextTasks = await runEnboxPromise(repository.listRemoteTasks(board.ownerDid, board.boardContextId));
+      if (!isCurrentLoad()) {
+        return;
+      }
       setTasks(nextTasks);
       setShares([]);
       setShareReceipts([]);
       void runEnboxPromise(repository.touchImportedBoard(board)).then((updated) => {
-        setImportedBoards((boards) => boards.map((item) => item.id === updated.id ? updated : item));
+        if (isCurrentLoad()) {
+          setImportedBoards((boards) => boards.map((item) => item.id === updated.id ? updated : item));
+        }
       });
     }
   }, [activeBoard, activeRef, repository]);
@@ -290,13 +321,22 @@ export const FocusBoardApp = () => {
     return startEffectStream(
       repository.shareLifecycleEvents(),
       () => {
-        loadBoards().catch((error) => handleAppError("Board refresh failed", error));
-        loadShareRequests().catch((error) => handleAppError("Share request refresh failed", error));
-        loadActiveBoard().catch((error) => handleAppError("Active board refresh failed", error));
+        if (activeRef?.kind === "imported") {
+          clearActiveBoardData();
+        }
+        void Promise.all([
+          loadBoards(),
+          loadShareRequests(),
+        ]).then(() => {
+          if (activeRef?.kind === "owned") {
+            return loadActiveBoard();
+          }
+          return undefined;
+        }).catch((error) => handleAppError("Share lifecycle refresh failed", error));
       },
       (error) => console.info("Share lifecycle subscription unavailable", error),
     );
-  }, [handleAppError, loadActiveBoard, loadBoards, loadShareRequests, repository]);
+  }, [activeRef?.kind, clearActiveBoardData, handleAppError, loadActiveBoard, loadBoards, loadShareRequests, repository]);
 
   useEffect(() => {
     loadActiveBoard().catch((error) => handleAppError("Board unavailable", error));

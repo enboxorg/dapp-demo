@@ -841,6 +841,96 @@ describe("FocusBoardRepository effects", () => {
     expect(shareRecord.delete).toHaveBeenCalledOnce();
   });
 
+  it("treats existing revoke lifecycle events as idempotent", async () => {
+    const shareRecord = record({
+      did: "did:example:alice",
+      alias: "Alice",
+      access: "read",
+      createdAt: "2026-06-21T00:00:00.000Z",
+    }, {
+      id: "share-record",
+      contextId: "board-context/share-record",
+      recipient: "did:example:alice",
+      delete: vi.fn().mockResolvedValue({
+        ...status(202, "Accepted"),
+        record: record({
+          did: "did:example:alice",
+          alias: "Alice",
+          access: "read",
+          createdAt: "2026-06-21T00:00:00.000Z",
+        }),
+      }),
+    });
+    const focus = {
+      records: {
+        read: vi.fn().mockResolvedValue({ record: shareRecord }),
+        create: vi.fn().mockResolvedValue({ ...status(409, "Conflict") }),
+      },
+    };
+    const repository = repositoryWithProtocols(focus, {}, {}, {
+      connectedDid: "did:example:owner",
+    });
+
+    await expect(runEnboxPromise(repository.deleteShareEffect(board, "share-record"))).resolves.toBeUndefined();
+
+    expect(focus.records.create).toHaveBeenCalledOnce();
+    expect(shareRecord.delete).toHaveBeenCalledOnce();
+  });
+
+  it("treats conflict responses while syncing share revocation as idempotent", async () => {
+    const deletedShareRecord = record({
+      did: "did:example:alice",
+      alias: "Alice",
+      access: "read",
+      createdAt: "2026-06-21T00:00:00.000Z",
+    }, {
+      send: vi.fn().mockResolvedValue({ ...status(409, "Conflict") }),
+    });
+    const shareRecord = record({
+      did: "did:example:alice",
+      alias: "Alice",
+      access: "read",
+      createdAt: "2026-06-21T00:00:00.000Z",
+    }, {
+      id: "share-record",
+      contextId: "board-context/share-record",
+      recipient: "did:example:alice",
+      delete: vi.fn().mockResolvedValue({
+        ...status(202, "Accepted"),
+        record: deletedShareRecord,
+      }),
+    });
+    const revokedEventRecord = record({
+      ownerDid: "did:example:owner",
+      recipientDid: "did:example:alice",
+      boardId: board.id,
+      boardContextId: board.contextId,
+      shareId: "share-record",
+      shareContextId: "board-context/share-record",
+      name: board.name,
+      description: board.description,
+      status: "revoked",
+      createdAt: "2026-06-21T00:01:00.000Z",
+    }, {
+      send: vi.fn().mockResolvedValue({ ...status(409, "Conflict") }),
+    });
+    const focus = {
+      records: {
+        read: vi.fn().mockResolvedValue({ record: shareRecord }),
+        create: vi.fn().mockResolvedValue({ ...status(202, "Accepted"), record: revokedEventRecord }),
+      },
+    };
+    const repository = repositoryWithProtocols(focus, {}, {}, {
+      connectedDid: "did:example:owner",
+    });
+
+    await expect(runEnboxPromise(repository.deleteShareEffect(board, "share-record"))).resolves.toBeUndefined();
+
+    expect(revokedEventRecord.send).toHaveBeenCalledWith("did:example:alice");
+    expect(deletedShareRecord.send).toHaveBeenCalledOnce();
+    expect(shareRecord.delete).toHaveBeenCalledOnce();
+  });
+
   it("removes imported board markers locally without sending a remote delete", async () => {
     const deletedRecord = record({
       ownerDid: "did:example:owner",

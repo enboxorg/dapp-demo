@@ -107,6 +107,8 @@ const SHARE_ROLE = "board/share";
 const PENDING_SHARE_REQUEST_TAG = "pending";
 
 const isSuccess = (code: number) => code >= 200 && code < 300;
+const isConflictStatus = (status: { code: number; detail: string }) =>
+  status.code === 409 || /\bconflict\b/i.test(status.detail);
 
 const now = () => new Date().toISOString();
 
@@ -168,6 +170,12 @@ function requireDidEffect(operation: string, value: string) {
 
 function ensureSuccessfulStatusEffect(operation: string, status: { code: number; detail: string }) {
   return isSuccess(status.code)
+    ? Effect.void
+    : Effect.fail(repositoryError(operation)(new Error(status.detail)));
+}
+
+function ensureSuccessfulOrConflictStatusEffect(operation: string, status: { code: number; detail: string }) {
+  return isSuccess(status.code) || isConflictStatus(status)
     ? Effect.void
     : Effect.fail(repositoryError(operation)(new Error(status.detail)));
 }
@@ -431,6 +439,10 @@ function targetProtocolUnavailableError(targetDid: string) {
   );
 }
 
+function isConflictError(error: unknown) {
+  return /\b409\b|\bconflict\b/i.test(getErrorMessage(error));
+}
+
 type SendableRecord = {
   send: (target?: string) => Promise<unknown>;
 };
@@ -443,12 +455,18 @@ async function ensureSuccessfulSend(
     const result = await send();
     const status = (result as { status?: { code: number; detail: string } } | undefined)?.status;
     if (status && !isSuccess(status.code)) {
+      if (isConflictStatus(status)) {
+        return;
+      }
       if (targetDid && isTargetProtocolUnavailable(status.detail)) {
         throw targetProtocolUnavailableError(targetDid);
       }
       throw new Error(status.detail);
     }
   } catch (error) {
+    if (isConflictError(error)) {
+      return;
+    }
     if (targetDid && isTargetProtocolUnavailable(error)) {
       throw targetProtocolUnavailableError(targetDid);
     }
@@ -1317,7 +1335,15 @@ export class FocusBoardRepository {
         createdAt: timestamp,
       };
 
-      return yield* repositoryEffect("sendShareEvent.create", async () => {
+      const logShareEventFailure = (error: unknown) => logWarning("share event delivery failed", {
+        error: error instanceof Error ? error.message : String(error),
+        ownerDid,
+        recipientDid,
+        boardId: input.boardId,
+        status: input.status,
+      });
+
+      const record = yield* repositoryEffect("sendShareEvent.create", async () => {
         const { status, record } = await this.focus.records.create("shareEvent", {
           data,
           recipient: targetDid,
@@ -1330,21 +1356,28 @@ export class FocusBoardRepository {
           },
         });
 
+        if (isConflictStatus(status)) {
+          return undefined;
+        }
+
         if (!isSuccess(status.code) || !record) {
           throw new Error(status.detail);
         }
 
         return record;
       }).pipe(
-        Effect.tap((record) => sendRecordToRecipientEffect(record, targetDid)),
-        Effect.tapError((error) => logWarning("share event delivery failed", {
-          error: error instanceof Error ? error.message : String(error),
-          ownerDid,
-          recipientDid,
-          boardId: input.boardId,
-          status: input.status,
-        })),
-        Effect.asVoid,
+        Effect.catchAll((error) => isConflictError(error)
+          ? Effect.succeed(undefined)
+          : Effect.fail(error)),
+        Effect.tapError(logShareEventFailure),
+      );
+
+      if (!record) {
+        return;
+      }
+
+      yield* sendRecordToRecipientEffect(record, targetDid).pipe(
+        Effect.tapError(logShareEventFailure),
       );
     });
   }
@@ -1389,9 +1422,15 @@ export class FocusBoardRepository {
         return;
       }
 
-      const { status, record: deletedRecord } = yield* repositoryEffect("deleteShare.delete", () => record.delete());
-      yield* ensureSuccessfulStatusEffect("deleteShare", status);
-      yield* sendRecordToConnectedDwnEffect(deletedRecord);
+      const { status, record: deletedRecord } = yield* repositoryEffect("deleteShare.delete", () => record.delete()).pipe(
+        Effect.catchAll((error) => isConflictError(error)
+          ? Effect.succeed({ status: { code: 409, detail: "Conflict" }, record: undefined })
+          : Effect.fail(error)),
+      );
+      yield* ensureSuccessfulOrConflictStatusEffect("deleteShare", status);
+      if (deletedRecord) {
+        yield* sendRecordToConnectedDwnEffect(deletedRecord);
+      }
     });
   }
 
