@@ -18,6 +18,7 @@ type ConfigureStatus = {
 
 type InstalledProtocol = {
   definition?: unknown;
+  send?: (target: string) => Promise<{ status: ConfigureStatus }>;
 };
 
 export type ConfigurableProtocol = {
@@ -96,8 +97,11 @@ function focusBoardLifecycleUnavailableFailure(definition: unknown) {
   });
 }
 
-export const configureProtocolEffect = Effect.fn("EnboxProtocols.configure")(function* (protocol: ConfigurableProtocol) {
-  const { status } = yield* withNetworkPolicy(
+export const configureProtocolEffect = Effect.fn("EnboxProtocols.configure")(function* (
+  protocol: ConfigurableProtocol,
+  publishTargetDid?: string,
+) {
+  const { status, protocol: installedProtocol } = yield* withNetworkPolicy(
     `protocol.configure:${protocol.protocol}`,
     Effect.tryPromise({
       try: () => protocol.configure(),
@@ -115,9 +119,36 @@ export const configureProtocolEffect = Effect.fn("EnboxProtocols.configure")(fun
     statusCode: status.code,
     statusDetail: status.detail,
   });
+
+  const sendProtocol = installedProtocol?.send;
+  if (!publishTargetDid || !sendProtocol) {
+    return;
+  }
+
+  const { status: publishStatus } = yield* withNetworkPolicy(
+    `protocol.publish:${protocol.protocol}`,
+    Effect.tryPromise({
+      try: () => sendProtocol(publishTargetDid),
+      catch: sdkError(`protocol.publish:${protocol.protocol}`),
+    }),
+    () => sdkError(`protocol.publish:${protocol.protocol}`)(new Error("Protocol publication timed out")),
+  );
+
+  if (!isSuccessfulConfigureStatus(publishStatus)) {
+    return yield* Effect.fail(protocolInstallationFailure(protocol.protocol, publishStatus));
+  }
+
+  yield* logInfo("protocol published", {
+    protocol: protocol.protocol,
+    statusCode: publishStatus.code,
+    statusDetail: publishStatus.detail,
+  });
 });
 
-export const installProtocolsStrictEffect = Effect.fn("EnboxProtocols.installStrict")(function* (enbox: Enbox) {
+export const installProtocolsStrictEffect = Effect.fn("EnboxProtocols.installStrict")(function* (
+  enbox: Enbox,
+  publishTargetDid?: string,
+) {
   const protocols = [
     enbox.using(SocialGraphProtocol),
     enbox.using(ProfileProtocol),
@@ -126,13 +157,16 @@ export const installProtocolsStrictEffect = Effect.fn("EnboxProtocols.installStr
 
   yield* Effect.forEach(
     protocols,
-    configureProtocolEffect,
+    (protocol) => configureProtocolEffect(protocol, publishTargetDid),
     { discard: true },
   );
 });
 
-export const installProtocolsEffect = Effect.fn("EnboxProtocols.install")((enbox: Enbox) =>
-  installProtocolsStrictEffect(enbox).pipe(
+export const installProtocolsEffect = Effect.fn("EnboxProtocols.install")((
+  enbox: Enbox,
+  publishTargetDid?: string,
+) =>
+  installProtocolsStrictEffect(enbox, publishTargetDid).pipe(
     Effect.as(true),
     Effect.catchAll((error) =>
       logError("protocol installation failed", { error: error instanceof Error ? error.message : String(error) }).pipe(
@@ -191,13 +225,14 @@ export const installDelegateProtocolsEffect = Effect.fn("EnboxProtocols.installD
 export const ensureProtocolsReadyEffect = Effect.fn("EnboxProtocols.ensureReady")(function* (
   enbox: Enbox,
   delegateDid?: string,
+  connectedDid?: string,
 ) {
   if (delegateDid) {
     yield* installDelegateFocusBoardProtocolEffect(enbox, delegateDid);
     return true;
   }
 
-  return yield* installProtocolsEffect(enbox);
+  return yield* installProtocolsEffect(enbox, connectedDid);
 });
 
 export function installProtocols(enbox: Enbox): Promise<boolean> {

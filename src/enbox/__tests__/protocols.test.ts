@@ -29,6 +29,41 @@ describe("protocol effects", () => {
     expect(console.info).not.toHaveBeenCalled();
   });
 
+  it("publishes a configured protocol to the connected identity remote DWN", async () => {
+    const send = vi.fn().mockResolvedValue({ status: { code: 202, detail: "Accepted" } });
+    const protocol: ConfigurableProtocol = {
+      protocol: "https://example/protocol",
+      configure: vi.fn().mockResolvedValue({
+        status: { code: 202, detail: "Accepted" },
+        protocol: { send },
+      }),
+    };
+
+    await runEnboxPromise(configureProtocolEffect(protocol, "did:example:alice"));
+
+    expect(protocol.configure).toHaveBeenCalledOnce();
+    expect(send).toHaveBeenCalledWith("did:example:alice");
+  });
+
+  it("fails setup when remote protocol publication is rejected", async () => {
+    const protocol: ConfigurableProtocol = {
+      protocol: "https://example/protocol",
+      configure: vi.fn().mockResolvedValue({
+        status: { code: 202, detail: "Accepted" },
+        protocol: {
+          send: vi.fn().mockResolvedValue({ status: { code: 400, detail: "protocol not accepted" } }),
+        },
+      }),
+    };
+
+    await expect(runEnboxPromise(configureProtocolEffect(protocol, "did:example:alice"))).rejects.toMatchObject({
+      _tag: "ProtocolInstallationError",
+      protocol: "https://example/protocol",
+      statusCode: 400,
+      statusDetail: "protocol not accepted",
+    });
+  });
+
   it("retries transient protocol configuration failures", async () => {
     const protocol: ConfigurableProtocol = {
       protocol: "https://example/protocol",
@@ -70,21 +105,52 @@ describe("protocol effects", () => {
     expect(console.error).not.toHaveBeenCalled();
   });
 
+  it("publishes all local protocols when a connected DID is available", async () => {
+    const protocolSends = new Map<string, ReturnType<typeof vi.fn>>();
+    const protocols: ConfigurableProtocol[] = ["social", "profile", "focus"].map((protocol) => {
+      const send = vi.fn().mockResolvedValue({ status: { code: 202, detail: "Accepted" } });
+      protocolSends.set(protocol, send);
+      return {
+        protocol,
+        configure: vi.fn().mockResolvedValue({
+          status: { code: 202, detail: "Accepted" },
+          protocol: { send },
+        }),
+      };
+    });
+    let protocolIndex = 0;
+    const enbox = {
+      using: vi.fn(() => protocols[protocolIndex++]),
+    };
+
+    await expect(runEnboxPromise(
+      ensureProtocolsReadyEffect(enbox as never, undefined, "did:example:alice"),
+    )).resolves.toBe(true);
+
+    expect(enbox.using).toHaveBeenCalledTimes(3);
+    for (const protocol of protocols) {
+      expect(protocol.configure).toHaveBeenCalledOnce();
+      expect(protocolSends.get(protocol.protocol)).toHaveBeenCalledWith("did:example:alice");
+    }
+  });
+
   it("imports and validates wallet-owned focus board protocol after delegated wallet connect", async () => {
+    const send = vi.fn();
     const focusProtocol = {
       protocol: FocusBoardDefinition.protocol,
       configure: vi.fn().mockResolvedValue({
         status: { code: 200, detail: "OK" },
-        protocol: { definition: FocusBoardDefinition },
+        protocol: { definition: FocusBoardDefinition, send },
       }),
     };
     const enbox = { using: vi.fn(() => focusProtocol) };
 
     await expect(runEnboxPromise(
-      ensureProtocolsReadyEffect(enbox as never, "did:example:delegate"),
+      ensureProtocolsReadyEffect(enbox as never, "did:example:delegate", "did:example:alice"),
     )).resolves.toBe(true);
     expect(enbox.using).toHaveBeenCalledOnce();
     expect(focusProtocol.configure).toHaveBeenCalledOnce();
+    expect(send).not.toHaveBeenCalled();
   });
 
   it("fails delegated setup when the installed focus board definition is stale", async () => {

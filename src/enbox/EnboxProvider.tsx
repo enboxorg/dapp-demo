@@ -129,7 +129,7 @@ export const EnboxProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
     setProtocolSetupError(undefined);
 
-    runEnboxPromise(ensureProtocolsReadyEffect(enbox, delegateDid))
+    runEnboxPromise(ensureProtocolsReadyEffect(enbox, delegateDid, did))
       .then((installationResult) => {
         if (!cancelled) {
           setProtocolsInitialized(installationResult);
@@ -148,7 +148,7 @@ export const EnboxProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     return () => {
       cancelled = true;
     };
-  }, [delegateDid, enbox, protocolsInitialized]);
+  }, [delegateDid, did, enbox, protocolsInitialized]);
 
   const connectLocal = useCallback(async () => {
     const auth = authRef.current;

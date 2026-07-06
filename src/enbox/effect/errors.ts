@@ -133,7 +133,8 @@ export type EnboxSdkOperation =
   | "providerAuth.fetch"
   | "providerAuth.response.json"
   | `protocol.configure:${string}`
-  | `protocol.delegateReady:${string}`;
+  | `protocol.delegateReady:${string}`
+  | `protocol.publish:${string}`;
 
 export type EnboxStorageOperation =
   | "clipboard.writeText"
