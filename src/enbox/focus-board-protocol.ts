@@ -157,7 +157,7 @@ export const FocusBoardDefinition = {
       },
     },
   },
-} as const satisfies ProtocolDefinition;
+} satisfies ProtocolDefinition;
 
 export const FocusBoardProtocol = defineProtocol(
   FocusBoardDefinition,
