@@ -1,4 +1,4 @@
-import type { AuthManagerOptions, Permission, ProtocolRequest, WalletOption } from "@enbox/browser";
+import type { AuthManagerOptions, Permission, ProtocolRequest } from "@enbox/browser";
 import { ProfileDefinition, SocialGraphDefinition } from "@enbox/protocols";
 import { Context, Effect, Either, Layer, Schema } from "effect";
 
@@ -7,16 +7,8 @@ import { FocusBoardDefinition } from "./focus-board-protocol";
 type IdentitySyncProtocols = NonNullable<AuthManagerOptions["identitySyncProtocols"]>;
 const READ_ONLY_PERMISSIONS = ["read"] satisfies Permission[];
 
-const WalletOptionSchema = Schema.Struct({
-  name: Schema.String,
-  url: Schema.String,
-  icon: Schema.String,
-  description: Schema.String,
-});
-
 const EnboxAppConfigSchema = Schema.Struct({
   dappName: Schema.String,
-  walletOptions: Schema.Array(WalletOptionSchema),
   dwnEndpoints: Schema.Array(Schema.String),
   authDataPath: Schema.String,
   authStoragePrefix: Schema.String,
@@ -26,20 +18,6 @@ export type EnboxAppConfig = typeof EnboxAppConfigSchema.Type;
 
 const DEFAULT_ENBOX_APP_CONFIG = {
   dappName: "Enbox Focus Boards",
-  walletOptions: [
-    {
-      name: "Enbox Wallet",
-      url: "https://enbox-wallet.pages.dev",
-      icon: "https://enbox-wallet.pages.dev/favicon.ico",
-      description: "Your digital identity wallet",
-    },
-    {
-      name: "Blue Enbox Wallet",
-      url: "https://blue-enbox-wallet.pages.dev",
-      icon: "https://blue-enbox-wallet.pages.dev/favicon.ico",
-      description: "Your digital identity wallet",
-    },
-  ],
   dwnEndpoints: [
     "https://dev.aws.dwn.enbox.id",
     "https://enbox-dwn.fly.dev",
@@ -88,8 +66,6 @@ function csvEnv(env: Record<string, unknown>, key: string) {
 export const ENBOX_APP_CONFIG = readEnboxAppConfig();
 
 export const DAPP_NAME = ENBOX_APP_CONFIG.dappName;
-
-export const WALLET_OPTIONS = [...ENBOX_APP_CONFIG.walletOptions] satisfies WalletOption[];
 
 export const DAPP_PROTOCOLS = [
   { definition: SocialGraphDefinition, permissions: READ_ONLY_PERMISSIONS },

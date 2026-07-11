@@ -4,7 +4,7 @@ import { ProfileDefinition, SocialGraphDefinition } from "@enbox/protocols";
 import { Effect } from "effect";
 
 import { runEnboxPromise } from "../effect/runtime";
-import { DAPP_PROTOCOLS, DWN_ENDPOINTS, EnboxConfig, WALLET_OPTIONS, readEnboxAppConfig, readEnboxConfigEffect } from "../config";
+import { DAPP_PROTOCOLS, DWN_ENDPOINTS, EnboxConfig, readEnboxAppConfig, readEnboxConfigEffect } from "../config";
 import { FocusBoardDefinition } from "../focus-board-protocol";
 
 describe("dapp protocol permission requests", () => {
@@ -98,19 +98,6 @@ describe("dapp protocol permission requests", () => {
         interface: "Records",
         method: "Delete",
       },
-    ]);
-  });
-
-  it("uses explicit wallet icons instead of the SDK favicon fallback", () => {
-    expect(WALLET_OPTIONS).toEqual([
-      expect.objectContaining({
-        name: "Enbox Wallet",
-        icon: "https://enbox-wallet.pages.dev/favicon.ico",
-      }),
-      expect.objectContaining({
-        name: "Blue Enbox Wallet",
-        icon: "https://blue-enbox-wallet.pages.dev/favicon.ico",
-      }),
     ]);
   });
 

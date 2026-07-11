@@ -2,7 +2,7 @@
 
 An Enbox DApp example that demonstrates a realistic decentralized app surface:
 
-- full Enbox connection with local DID and wallet QR/PIN flows
+- full Enbox connection with a local DID or the unified browser wallet popup flow
 - read-only Profile protocol access with live profile display
 - read-only Social Graph protocol access for friends and groups
 - a custom Focus Boards protocol for task boards, one-level subtasks, shares, and imported shared boards
@@ -30,7 +30,7 @@ pnpm build
 ## App Structure
 
 - `src/enbox/EnboxProvider.tsx` owns the Enbox auth/session lifecycle.
-- `src/components/connect/connect-selector.tsx` requests read-only Profile and Social Graph scopes, plus full Focus Boards scopes.
+- `src/components/connect/connect-selector.tsx` chooses local identity creation or the SDK-managed wallet popup; `src/enbox/config.ts` defines the requested scopes.
 - `src/enbox/focus-board-protocol.ts` defines the custom board/task/share/import protocol.
 - `src/lib/focus-board-repository.ts` wraps typed Enbox protocol operations.
 - `src/components/focus-board/` contains the connected DApp experience.

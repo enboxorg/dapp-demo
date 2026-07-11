@@ -15,7 +15,6 @@ import {
   DWN_ENDPOINTS,
   IDENTITY_SYNC_PROTOCOLS,
   VAULT_PASSWORD_STORAGE_KEY,
-  WALLET_OPTIONS,
 } from "./config";
 import { DwnRegistrationError, sdkError } from "./effect/errors";
 import { runEnboxPromise } from "./effect/runtime";
@@ -90,7 +89,6 @@ export function createDappAuthManagerEffect(password: string) {
         dwnEndpoints: DWN_ENDPOINTS,
         identitySyncProtocols: IDENTITY_SYNC_PROTOCOLS,
         connectHandler: BrowserConnectHandler({
-          wallets: WALLET_OPTIONS,
           appName: DAPP_NAME,
           appIcon: `${globalThis.window.location.origin}/favicon.svg`,
         }),
