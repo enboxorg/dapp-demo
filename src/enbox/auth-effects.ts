@@ -1,12 +1,12 @@
 import { Effect } from "effect";
-import { AuthManager, BrowserConnectHandler } from "@enbox/browser";
+import { AuthManager, BrowserConnectHandler, BrowserStorage } from "@enbox/browser";
 import type {
   AuthManagerOptions,
   Enbox,
   ProtocolRequest,
+  ProviderAuthParams,
+  ProviderAuthResult,
 } from "@enbox/browser";
-import { BrowserStorage } from "@enbox/auth";
-import type { ProviderAuthParams, ProviderAuthResult } from "@enbox/auth";
 
 import {
   AUTH_DATA_PATH,

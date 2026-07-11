@@ -1,4 +1,4 @@
-import type { Enbox } from "@enbox/api";
+import type { Enbox } from "@enbox/browser";
 import { Context, Effect, Layer, PubSub, Stream } from "effect";
 
 import { makeKeyedMutexUnsafe } from "@/enbox/effect/keyed-mutex";

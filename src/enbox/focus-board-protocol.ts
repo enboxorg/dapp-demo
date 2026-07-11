@@ -1,5 +1,5 @@
-import { defineProtocol } from "@enbox/api";
-import type { ProtocolDefinition } from "@enbox/dwn-sdk-js";
+import { defineProtocol } from "@enbox/browser";
+import type { ProtocolDefinition } from "@enbox/browser";
 import { Schema } from "effect";
 
 export const FOCUS_BOARD_PROTOCOL_URI = "https://enbox.org/protocols/focus-board";

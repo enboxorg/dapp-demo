@@ -1,4 +1,4 @@
-import type { Enbox } from '@enbox/api';
+import type { Enbox } from '@enbox/browser';
 
 import { ListsProtocol } from '@enbox/protocols';
 
