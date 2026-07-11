@@ -12,7 +12,7 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "@enbox/browser": "0.3.46",
+    "@enbox/browser": "0.3.47",
     "@enbox/common": "0.1.3",
     "@enbox/protocols": "0.2.84",
     "@radix-ui/react-checkbox": "1.1.1",
