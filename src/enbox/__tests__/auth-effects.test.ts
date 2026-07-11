@@ -67,8 +67,12 @@ describe("auth effects", () => {
       connect: vi.fn().mockResolvedValue(session),
     } as unknown as DappAuthManager;
 
-    await expect(runEnboxPromise(connectWalletEffect(auth, protocols))).resolves.toBe(session);
+    const connection = runEnboxPromise(connectWalletEffect(auth, protocols));
+
+    // BrowserConnectHandler opens the wallet popup synchronously so strict
+    // popup blockers still recognize the originating click as a user gesture.
     expect(auth.connect).toHaveBeenCalledWith({ protocols });
+    await expect(connection).resolves.toBe(session);
   });
 
   it("detects incorrect local vault passwords", () => {

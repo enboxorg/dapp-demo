@@ -89,7 +89,7 @@ const ConnectSelector: React.FC<ConnectSelectorProps> = ({ close }) => {
             <span>
               <span className="block text-sm font-medium">Connect Web Wallet</span>
               <span className="mt-1 block text-xs text-muted-foreground">
-                Open Enbox Wallet and approve Focus Boards permissions.
+                Open a wallet and approve Focus Boards permissions.
               </span>
             </span>
           </button>
