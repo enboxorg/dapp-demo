@@ -1,6 +1,4 @@
 import { ChevronDownIcon, CopyIcon, LogInIcon, Loader2Icon, LogOutIcon, UserIcon, WalletCardsIcon } from "lucide-react";
-import { useState } from "react";
-import { createPortal } from "react-dom";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -15,7 +13,6 @@ import { cn, toastError, toastSuccess } from "@/lib/utils";
 import { runEnboxPromise } from "./effect/runtime";
 import { useEnbox } from "./use-enbox";
 import { shortDid, useConnectedProfile } from "./use-connected-profile";
-import ConnectSelector from "@/components/connect/connect-selector";
 
 interface EnboxConnectionProps {
   connectButtonClassName?: string;
@@ -26,7 +23,7 @@ export const EnboxConnection = ({
   connectButtonClassName,
   compact = false,
 }: EnboxConnectionProps) => {
-  const { isConnecting, disconnect } = useEnbox();
+  const { isConnecting, connectWallet, disconnect } = useEnbox();
   const {
     did,
     avatarUrl,
@@ -35,7 +32,16 @@ export const EnboxConnection = ({
     identityKind,
     isProfileLoading,
   } = useConnectedProfile();
-  const [isOpen, setIsOpen] = useState(false);
+  const handleConnect = async () => {
+    try {
+      await connectWallet();
+    } catch (error) {
+      const message = error instanceof Error ? error.message.toLowerCase() : "";
+      if (!message.includes("denied") && !message.includes("cancelled") && !message.includes("canceled")) {
+        toastError("Failed to connect wallet", error);
+      }
+    }
+  };
 
   const clearStorage = async () => {
     await disconnect?.({ clearStorage: true });
@@ -129,51 +135,24 @@ export const EnboxConnection = ({
   }
 
   return (
-    <>
-      <Button
-        variant="outline"
-        className={connectButtonClassName}
-        disabled={isConnecting}
-        onClick={() => setIsOpen(true)}
-      >
-        {isConnecting ? (
-          <>
-            Connecting
-            <Loader2Icon className="ml-2 h-4 w-4 animate-spin" />
-          </>
-        ) : (
-          <>
-            Connect
-            <LogInIcon className="ml-2 h-4 w-4" />
-          </>
-        )}
-      </Button>
-
-      {isOpen && <ConnectionOption setIsOpen={setIsOpen} />}
-    </>
-  );
-};
-
-const ConnectionOption = ({ setIsOpen }: { setIsOpen: (isOpen: boolean) => void }) => {
-  return createPortal(
-    <div
-      className="fixed inset-0 z-50 flex min-h-dvh items-center justify-center overflow-y-auto bg-black/60 p-4 backdrop-blur-sm sm:p-6"
-      onClick={(event) => {
-        if (event.target === event.currentTarget) {
-          setIsOpen(false);
-        }
-      }}
+    <Button
+      variant="outline"
+      className={connectButtonClassName}
+      disabled={isConnecting}
+      onClick={() => void handleConnect()}
     >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="connect-dialog-title"
-        className="w-full max-w-md"
-      >
-        <ConnectSelector close={() => setIsOpen(false)} />
-      </div>
-    </div>,
-    document.body,
+      {isConnecting ? (
+        <>
+          Connecting
+          <Loader2Icon className="ml-2 h-4 w-4 animate-spin" />
+        </>
+      ) : (
+        <>
+          Connect
+          <LogInIcon className="ml-2 h-4 w-4" />
+        </>
+      )}
+    </Button>
   );
 };
 
