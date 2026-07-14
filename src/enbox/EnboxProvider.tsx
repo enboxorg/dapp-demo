@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useEffect, useRef, useState } from "react";
 
-import { AuthManager, Enbox } from "@enbox/browser";
+import { AuthManager, Enbox, isSessionExpiredError, isSessionInvalidError } from "@enbox/browser";
 import type { AuthSession } from "@enbox/browser";
 
 import {
@@ -57,6 +57,7 @@ export const EnboxContext = createContext<EnboxContextProps>({
 
 export const EnboxProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const authRef = useRef<AuthManager | null>(null);
+  const stopMonitorRef = useRef<(() => void) | null>(null);
 
   const [protocolsInitialized, setProtocolsInitialized] = useState(false);
   const [isConnecting, setIsConnecting] = useState(false);
@@ -221,6 +222,36 @@ export const EnboxProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       }
     }
   }, [enbox]);
+
+  // Keep delegate (wallet) sessions alive: renew grants before they expire and
+  // reset to the connect screen once the session can no longer be recovered.
+  // The monitor is tied to the component lifecycle - it starts when a delegate
+  // session becomes active (fresh connect or restore) and stops on disconnect
+  // (isDelegateSession flips false) and on unmount (cleanup). Renewal runs
+  // through the connect handler, so it may briefly surface wallet UI.
+  useEffect(() => {
+    const auth = authRef.current;
+    if (!auth || !isDelegateSession) {
+      return;
+    }
+
+    stopMonitorRef.current?.();
+    stopMonitorRef.current = auth.startConnectionMonitor({
+      autoRefresh: { protocols: DAPP_PROTOCOLS },
+      onError: (err) => {
+        if (isSessionExpiredError(err) || isSessionInvalidError(err)) {
+          void disconnect();
+        } else {
+          console.warn("[focus-boards] connection refresh failed; will retry", err);
+        }
+      },
+    });
+
+    return () => {
+      stopMonitorRef.current?.();
+      stopMonitorRef.current = null;
+    };
+  }, [disconnect, isDelegateSession]);
 
   const clearRecoveryPhrase = useCallback(() => {
     setRecoveryPhrase(undefined);
