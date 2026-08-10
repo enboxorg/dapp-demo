@@ -6,7 +6,7 @@ import { FocusBoardApp } from "@/components/focus-board";
  * Home page: landing page with invitation to connect
  */
 export const HomePage = () => {
-  const { isConnected, isConnecting, protocolSetupError, protocolsInitialized } = useEnbox();
+  const { isConnected, isConnecting, isDisconnecting, protocolSetupError, protocolsInitialized } = useEnbox();
 
   return (
     <div className="w-full">
@@ -28,10 +28,10 @@ export const HomePage = () => {
             </div>
           </div>
         )
-      ) : isConnecting ? (
+      ) : isConnecting || isDisconnecting ? (
         <div className="flex min-h-[60vh] items-center justify-center">
           <div className="enbox-panel px-5 py-4 text-sm text-muted-foreground">
-            Connecting...
+            {isDisconnecting ? "Disconnecting..." : "Connecting..."}
           </div>
         </div>
       ) : (

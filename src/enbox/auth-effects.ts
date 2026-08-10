@@ -2,7 +2,6 @@ import { Effect } from "effect";
 import { AuthManager, BrowserConnectHandler } from "@enbox/browser";
 import type {
   AuthManagerOptions,
-  Enbox,
   ProtocolRequest,
 } from "@enbox/browser";
 import { BrowserStorage } from "@enbox/auth";
@@ -145,17 +144,6 @@ export function disconnectAuthEffect(
   return Effect.tryPromise({
     try: () => auth.disconnect(options),
     catch: sdkError("authManager.disconnect"),
-  });
-}
-
-export function disconnectEnboxEffect(enbox: Enbox | undefined) {
-  if (!enbox) {
-    return Effect.void;
-  }
-
-  return Effect.tryPromise({
-    try: () => enbox.disconnect(),
-    catch: sdkError("enbox.disconnect"),
   });
 }
 

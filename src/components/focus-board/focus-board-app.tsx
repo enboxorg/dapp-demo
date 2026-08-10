@@ -639,7 +639,10 @@ export const FocusBoardApp = () => {
             type="button"
             size="sm"
             variant="outline"
-            onClick={() => disconnect({ clearStorage: true })}
+            onClick={() => {
+              void disconnect({ clearStorage: true })
+                .catch((error) => handleAppError("Could not disconnect", error));
+            }}
           >
             Reconnect Wallet
           </Button>

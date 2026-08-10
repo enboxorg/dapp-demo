@@ -8,7 +8,6 @@ import {
   connectWalletEffect,
   createDappAuthManagerEffect,
   disconnectAuthEffect,
-  disconnectEnboxEffect,
   getOrCreateVaultPasswordEffect,
   isIncorrectVaultPasswordError,
   resetScopedDappAuthStorageEffect,
@@ -20,7 +19,7 @@ import { ensureProtocolsReadyEffect } from "./protocols";
 
 declare global {
   interface Window {
-    enbox: Enbox;
+    enbox?: Enbox;
   }
 }
 
@@ -33,6 +32,7 @@ interface EnboxContextProps {
   delegateDid?: string;
   isConnecting: boolean;
   isConnected: boolean;
+  isDisconnecting: boolean;
   isDelegateSession: boolean;
   connectLocal: () => Promise<void>;
   connectWallet: () => Promise<void>;
@@ -47,6 +47,7 @@ export const EnboxContext = createContext<EnboxContextProps>({
   protocolsInitialized: false,
   isConnecting: false,
   isConnected: false,
+  isDisconnecting: false,
   isDelegateSession: false,
   connectLocal: () => Promise.reject(new Error("EnboxProvider not mounted")),
   connectWallet: () => Promise.reject(new Error("EnboxProvider not mounted")),
@@ -60,6 +61,7 @@ export const EnboxProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const [protocolsInitialized, setProtocolsInitialized] = useState(false);
   const [isConnecting, setIsConnecting] = useState(false);
+  const [isDisconnecting, setIsDisconnecting] = useState(false);
   const [enbox, setEnbox] = useState<Enbox | undefined>();
   const [did, setDid] = useState<string | undefined>();
   const [delegateDid, setDelegateDid] = useState<string | undefined>();
@@ -202,25 +204,29 @@ export const EnboxProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const disconnect = useCallback(async (options?: { clearStorage?: boolean }) => {
     const auth = authRef.current;
 
-    try {
-      await runEnboxPromise(disconnectEnboxEffect(enbox));
-      if (auth) {
-        await runEnboxPromise(disconnectAuthEffect(auth, { clearStorage: options?.clearStorage }));
-      }
-    } finally {
-      setEnbox(undefined);
-      setDid(undefined);
-      setDelegateDid(undefined);
-      setIsDelegateSession(false);
-      setRecoveryPhrase(undefined);
-      setProtocolsInitialized(false);
-      setProtocolSetupError(undefined);
+    setIsDisconnecting(true);
+    delete window.enbox;
+    setEnbox(undefined);
+    setDid(undefined);
+    setDelegateDid(undefined);
+    setIsDelegateSession(false);
+    setRecoveryPhrase(undefined);
+    setProtocolsInitialized(false);
+    setProtocolSetupError(undefined);
 
-      if (options?.clearStorage) {
-        window.location.reload();
+    try {
+      if (!auth) {
+        throw new Error("AuthManager not ready");
       }
+      await runEnboxPromise(disconnectAuthEffect(auth, { clearStorage: options?.clearStorage }));
+    } finally {
+      setIsDisconnecting(false);
     }
-  }, [enbox]);
+
+    if (options?.clearStorage) {
+      window.location.reload();
+    }
+  }, []);
 
   const clearRecoveryPhrase = useCallback(() => {
     setRecoveryPhrase(undefined);
@@ -237,6 +243,7 @@ export const EnboxProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         delegateDid,
         isConnecting,
         isConnected: enbox !== undefined,
+        isDisconnecting,
         isDelegateSession,
         connectLocal,
         connectWallet,

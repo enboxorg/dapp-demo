@@ -26,7 +26,7 @@ export const EnboxConnection = ({
   connectButtonClassName,
   compact = false,
 }: EnboxConnectionProps) => {
-  const { isConnecting, disconnect } = useEnbox();
+  const { isConnecting, isDisconnecting, disconnect } = useEnbox();
   const {
     did,
     avatarUrl,
@@ -38,7 +38,11 @@ export const EnboxConnection = ({
   const [isOpen, setIsOpen] = useState(false);
 
   const clearStorage = async () => {
-    await disconnect?.({ clearStorage: true });
+    try {
+      await disconnect({ clearStorage: true });
+    } catch (error) {
+      toastError("Could not disconnect", error);
+    }
   };
 
   if (did) {
@@ -133,12 +137,12 @@ export const EnboxConnection = ({
       <Button
         variant="outline"
         className={connectButtonClassName}
-        disabled={isConnecting}
+        disabled={isConnecting || isDisconnecting}
         onClick={() => setIsOpen(true)}
       >
-        {isConnecting ? (
+        {isConnecting || isDisconnecting ? (
           <>
-            Connecting
+            {isDisconnecting ? "Disconnecting" : "Connecting"}
             <Loader2Icon className="ml-2 h-4 w-4 animate-spin" />
           </>
         ) : (
