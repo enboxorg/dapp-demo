@@ -18,14 +18,14 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@enbox/browser": "0.3.104",
-    "@enbox/react": "0.0.19",
+    "@enbox/browser": "0.3.105",
+    "@enbox/react": "0.0.20",
     "react": "19.3.0",
     "react-dom": "19.3.0"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",
-    "@enbox/api": "0.6.107",
+    "@enbox/api": "0.6.108",
     "@testing-library/dom": "10.4.2",
     "@testing-library/jest-dom": "6.9.1",
     "@testing-library/react": "16.3.3",

@@ -40,4 +40,5 @@ if (import.meta.env.PROD) {
 }
 
 self.addEventListener('install', (event) => { event.waitUntil(self.skipWaiting()); });
-activatePolyfills({ onCacheCheck: () => ({ ttl: 30_000 }) });
+// Keep default DRL caching off for private data; pass `onCacheCheck` only to opt in public DRLs.
+activatePolyfills();
