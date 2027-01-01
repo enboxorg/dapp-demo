@@ -317,6 +317,16 @@ input {
   color: var(--text-primary);
 }
 
+.button-danger {
+  background-color: var(--status-error-bg);
+  border-color: var(--status-error-border);
+  color: var(--status-error);
+}
+
+.button-danger:hover:not(:disabled) {
+  border-color: var(--status-error);
+}
+
 .full-width {
   width: 100%;
 }
@@ -638,15 +648,42 @@ input[type='text']:focus-visible {
 
 .list-nav-item {
   display: flex;
-  align-items: center;
-  gap: 4px;
+  flex-direction: column;
   border-radius: 8px;
   border: 1px solid transparent;
 }
 
-.list-nav-item[data-selected='true'] {
+.list-nav-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.list-nav-item[data-selected='true'],
+.list-nav-item[data-confirming='true'] {
   background-color: var(--bg-surface-2);
   border-color: var(--border-default);
+}
+
+.list-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 10px 10px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.list-confirm-text {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+}
+
+.list-confirm-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
 }
 
 .list-select-btn {

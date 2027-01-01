@@ -1,13 +1,39 @@
 // @vitest-environment node
-import { defineApplicationManifest } from '@enbox/api';
-import { createEnboxTestContext } from '@enbox/api/testing';
+import {
+  type ConnectionSnapshot,
+  type ConnectionStore,
+  createApplication,
+  defineApplicationManifest,
+} from '@enbox/api';
+import { createEnboxTestContext, type EnboxTestContext } from '@enbox/api/testing';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { TasksModule } from '../src/features/tasks/module.js';
+import { TaskBoardStore } from '../src/features/tasks/store.js';
 
 const testApplication = defineApplicationManifest({
   modules: [TasksModule],
 });
+
+function createConnectedStore(context: EnboxTestContext): ConnectionStore {
+  const snapshot: ConnectionSnapshot = Object.freeze({
+    phase: 'connected',
+    enbox: context.enbox,
+    session: context.session,
+  });
+  return {
+    getSnapshot: () => snapshot,
+    subscribe: () => () => {},
+    initialize: async () => snapshot,
+    connect: async () => snapshot,
+    connectVault: async () => snapshot,
+    refresh: async () => snapshot,
+    refreshDwnEndpoints: async () => snapshot,
+    retryRemote: async () => snapshot,
+    disconnect: async () => snapshot,
+    dispose: async () => {},
+  };
+}
 
 describe('TasksModule', () => {
   let close: (() => Promise<void>) | undefined;
@@ -59,20 +85,38 @@ describe('TasksModule', () => {
     expect(afterListDelete.records).toHaveLength(0);
   });
 
-  it('deletes a non-empty list cleanly', async () => {
+  it('prunes all descendant tasks when TaskBoardStore.deleteList deletes a non-empty list', async () => {
     const context = await createEnboxTestContext({ application: testApplication });
-    close = context.close;
-
-    const tasks = context.enbox.using(TasksModule);
-    const list = await tasks.records.create('list', { data: { name: 'Ephemeral' } });
-    await tasks.records.create('list/task', {
-      parentContextId: list.contextId,
-      data: { title: 'Nested child task', completed: false },
+    const application = createApplication({
+      stores: { tasks: TaskBoardStore },
+      connection: () => createConnectedStore(context),
     });
+    close = async () => {
+      await application.dispose();
+      await context.close();
+    };
 
-    await tasks.records.delete('list', { recordId: list.id });
-    const remainingLists = await tasks.records.query('list');
-    expect(remainingLists.records).toHaveLength(0);
+    const board = application.store(TaskBoardStore);
+    const releaseLists = board.lists.retain();
+    try {
+      const list = await board.createList('Ephemeral');
+      await board.createTask({ within: list.contextId, title: 'First nested task' });
+      await board.createTask({ within: list.contextId, title: 'Second nested task' });
+
+      const tasks = context.enbox.using(TasksModule);
+      expect((await tasks.records.query('list/task', { within: list.contextId })).records).toHaveLength(2);
+
+      await board.deleteList(list.id);
+
+      const remainingLists = await tasks.records.query('list');
+      expect(remainingLists.records).toHaveLength(0);
+
+      const remainingTasks = await tasks.records.query('list/task', { within: list.contextId });
+      expect(remainingTasks.records).toHaveLength(0);
+      expect(board.lists.getSnapshot().records).toHaveLength(0);
+    } finally {
+      releaseLists();
+    }
   });
 
   it('rejects invalid list and task payloads at the codec boundary', async () => {

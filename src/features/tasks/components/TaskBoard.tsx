@@ -22,10 +22,11 @@ export function TaskBoard({
   const board = useFeature(TaskBoardStore);
   const lists = useStore(board.lists);
   const listCreate = useStore(board.lists.create);
-  const listDelete = useStore(board.lists.delete);
+  const listDelete = useStore(board.removeList);
   const activeTasks = useStore(board.activeTasks);
 
   const [listName, setListName] = useState('');
+  const [confirmDeleteListId, setConfirmDeleteListId] = useState<string>();
   const didAutoSelectRef = useRef(false);
 
   const selectedContextId = activeTasks.selection;
@@ -68,14 +69,14 @@ export function TaskBoard({
   async function handleDeleteList(recordId: string, contextId: string) {
     try {
       await board.deleteList(recordId);
-      if (
-        board.lists.delete.isCurrent()
-        && board.activeTasks.getSnapshot().selection === contextId
-      ) {
-        const nextList = board.lists
-          .getSnapshot()
-          .records.find(({ record }) => record.id !== recordId);
-        await board.activeTasks.select(nextList?.record.contextId ?? null);
+      if (board.removeList.isCurrent()) {
+        setConfirmDeleteListId((current) => (current === recordId ? undefined : current));
+        if (board.activeTasks.getSnapshot().selection === contextId) {
+          const nextList = board.lists
+            .getSnapshot()
+            .records.find(({ record }) => record.id !== recordId);
+          await board.activeTasks.select(nextList?.record.contextId ?? null);
+        }
       }
     } catch {
       // Exposed by listDelete.error below.
@@ -149,30 +150,71 @@ export function TaskBoard({
               {lists.records.map(({ record, value }) => {
                 const isSelected = record.contextId === selectedContextId;
                 const deleting = listDelete.pendingInputs.includes(record.id);
+                const confirming = confirmDeleteListId === record.id;
                 return (
-                  <li key={record.id} className="list-nav-item" data-selected={isSelected}>
-                    <button
-                      type="button"
-                      className="list-select-btn"
-                      aria-pressed={isSelected}
-                      disabled={disabled || deleting}
-                      onClick={() => {
-                        void board.activeTasks.select(record.contextId).catch(() => {});
-                      }}
-                    >
-                      <span className="list-name">{value.name}</span>
-                    </button>
-                    <button
-                      type="button"
-                      className="icon-button"
-                      aria-label={`Delete list ${value.name}`}
-                      disabled={disabled || deleting}
-                      onClick={() => {
-                        void handleDeleteList(record.id, record.contextId);
-                      }}
-                    >
-                      <span aria-hidden="true">×</span>
-                    </button>
+                  <li
+                    key={record.id}
+                    className="list-nav-item"
+                    data-selected={isSelected}
+                    data-confirming={confirming}
+                  >
+                    <div className="list-nav-row">
+                      <button
+                        type="button"
+                        className="list-select-btn"
+                        aria-pressed={isSelected}
+                        disabled={disabled || deleting}
+                        onClick={() => {
+                          setConfirmDeleteListId(undefined);
+                          void board.activeTasks.select(record.contextId).catch(() => {});
+                        }}
+                      >
+                        <span className="list-name">{value.name}</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="icon-button"
+                        aria-label={`Delete list ${value.name}`}
+                        aria-expanded={confirming}
+                        disabled={disabled || deleting}
+                        onClick={() => {
+                          setConfirmDeleteListId((current) =>
+                            current === record.id ? undefined : record.id,
+                          );
+                        }}
+                      >
+                        <span aria-hidden="true">×</span>
+                      </button>
+                    </div>
+                    {confirming && (
+                      <div className="list-confirm" role="alert">
+                        <p className="list-confirm-text">
+                          Delete &ldquo;{value.name}&rdquo; and all of its tasks?
+                        </p>
+                        <div className="list-confirm-actions">
+                          <button
+                            type="button"
+                            className="button button-danger button-compact"
+                            aria-label={`Confirm delete list ${value.name}`}
+                            disabled={disabled || deleting}
+                            onClick={() => {
+                              void handleDeleteList(record.id, record.contextId);
+                            }}
+                          >
+                            {deleting ? 'Deleting…' : 'Delete list'}
+                          </button>
+                          <button
+                            type="button"
+                            className="button button-ghost button-compact"
+                            aria-label={`Cancel deleting list ${value.name}`}
+                            disabled={disabled || deleting}
+                            onClick={() => setConfirmDeleteListId(undefined)}
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      </div>
+                    )}
                   </li>
                 );
               })}

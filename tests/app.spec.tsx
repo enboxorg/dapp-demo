@@ -127,6 +127,7 @@ function createFakeBoard() {
         isLoadingMore: false,
       }),
     },
+    removeList: listsDelete,
     tasks: {
       within: getTaskCollection,
     },
@@ -482,8 +483,15 @@ describe('App', () => {
       expect(screen.getByRole('heading', { name: 'Work' })).toBeInTheDocument();
     });
 
-    // Delete active list -> should fall back to Errands
+    // Request delete -> shows inline confirmation naming the consequence; cancel keeps list intact
     fireEvent.click(screen.getByRole('button', { name: 'Delete list Work' }));
+    expect(screen.getByText(/Delete “Work” and all of its tasks\?/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel deleting list Work' }));
+    expect(screen.getByRole('heading', { name: 'Work' })).toBeInTheDocument();
+
+    // Confirm delete active list -> falls back to Errands
+    fireEvent.click(screen.getByRole('button', { name: 'Delete list Work' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm delete list Work' }));
     await waitFor(() => {
       expect(screen.getByRole('heading', { name: 'Errands' })).toBeInTheDocument();
     });
@@ -538,8 +546,9 @@ describe('App', () => {
     render(<App />);
     expect(screen.getByRole('heading', { name: 'Alpha' })).toBeInTheDocument();
 
-    // Start deleting active list Alpha, then immediately switch to Gamma before delete resolves
+    // Start deleting active list Alpha (confirm inline), then immediately switch to Gamma before delete resolves
     fireEvent.click(screen.getByRole('button', { name: 'Delete list Alpha' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm delete list Alpha' }));
     fireEvent.click(screen.getByRole('button', { name: 'Gamma' }));
 
     await waitFor(() => {
