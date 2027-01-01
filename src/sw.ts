@@ -1,43 +1,39 @@
 /// <reference lib="webworker" />
-//@ts-expect-error - WorkBox disable dev logs
-self.__WB_DISABLE_DEV_LOGS = true;
-import { activatePolyfills } from "@enbox/browser";
-
-import {
-  cleanupOutdatedCaches,
-  createHandlerBoundToURL,
-  precacheAndRoute,
-} from "workbox-precaching";
-import { NavigationRoute, registerRoute } from "workbox-routing";
+import { activatePolyfills } from '@enbox/browser';
 
 declare let self: ServiceWorkerGlobalScope;
+declare const __APP_SHELL__: { version: string; files: string[] };
 
-self.addEventListener("message", (event) => {
-  if (event.data && event.data.type === "SKIP_WAITING") self.skipWaiting();
-});
+// Vite injects only production outputs; development uses its live module server.
+if (import.meta.env.PROD) {
+  const shell = __APP_SHELL__;
+  const prefix = `enbox-shell:${self.registration.scope}:`;
+  const cacheName = `${prefix}${shell.version}`;
+  const root = new URL(self.registration.scope);
+  const index = new URL('index.html', root);
+  const files = shell.files.map((file) => new URL(file, self.registration.scope).href);
 
-// self.__WB_MANIFEST is the default injection point
-precacheAndRoute(self.__WB_MANIFEST);
+  self.addEventListener('install', (event) => {
+    event.waitUntil(caches.open(cacheName).then((cache) =>
+      cache.addAll(files.map((url) => new Request(url, { cache: 'reload' })))));
+  });
+  self.addEventListener('activate', (event) => {
+    event.waitUntil(caches.keys().then((names) => Promise.all(
+      names.filter((name) => name.startsWith(prefix) && name !== cacheName).map((name) => caches.delete(name)),
+    )));
+  });
+  self.addEventListener('fetch', (event) => {
+    if (event.request.method !== 'GET') return;
+    const url = new URL(event.request.url);
+    const isIndex = event.request.mode === 'navigate' && url.origin === index.origin &&
+      (url.pathname === index.pathname || url.pathname === root.pathname);
+    const target = isIndex ? index.href : url.href;
+    if (files.includes(target)) {
+      event.respondWith(caches.open(cacheName).then(async (cache) =>
+        await cache.match(target) ?? fetch(event.request)));
+    }
+  });
+}
 
-// clean old assets
-cleanupOutdatedCaches();
-
-
-/** @type {RegExp[] | undefined} */
-let allowlist;
-// in dev mode, we disable precaching to avoid caching issues
-if (import.meta.env.DEV) allowlist = [/^\/$/];
-
-// to allow work offline
-registerRoute(
-  new NavigationRoute(createHandlerBoundToURL("index.html"), { allowlist })
-);
-
-// Activate Enbox Service Worker Polyfills
-activatePolyfills({
-  onCacheCheck() {
-    return {
-      ttl: 30000,
-    };
-  },
-});
+self.addEventListener('install', (event) => { event.waitUntil(self.skipWaiting()); });
+activatePolyfills({ onCacheCheck: () => ({ ttl: 30_000 }) });

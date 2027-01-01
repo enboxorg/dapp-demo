@@ -1,59 +1,55 @@
-# Enbox Focus Boards
+# Enbox Tasks Demo
 
-An Enbox DApp example that demonstrates a realistic decentralized app surface:
+A live multi-list Tasks web app built with `@enbox/browser` and `@enbox/react`. No application backend is required — every list and task is encrypted in your personal Decentralized Web Node (DWN) and synced locally in IndexedDB.
 
-- full Enbox connection with a local DID or the unified browser wallet popup flow
-- read-only Profile protocol access with live profile display
-- read-only Social Graph protocol access for friends and groups
-- a custom Focus Boards protocol for task boards, one-level subtasks, shares, and imported shared boards
+- **Live demo:** [https://demo-dapp.enbox.id](https://demo-dapp.enbox.id)
+- **Quickstart guide:** [https://enbox.id/docs/quickstart](https://enbox.id/docs/quickstart)
+- **Enbox docs:** [https://enbox.id](https://enbox.id)
 
-## Running Locally
+> **Ephemeral dev storage:** By default, connecting uses the free Enbox Dev wallet (`https://dev-wallet.enbox.id`) backed by `https://dev.dwn.enbox.id`. No invite code is needed, and dev server data may be periodically wiped. Click **More** in the connect modal to point at any self-hosted or custom wallet.
 
-Requirements:
+## What it demonstrates
 
-- node v20.x (`nvm use 20`)
-- pnpm v9 (`npm i -g pnpm`)
-- docker, if you want the local DWN server from `docker-compose.yml`
+- **Wallet-owned identity & scoped grants** via `EnboxProvider` and `useEnboxConnection`
+- **Typed encrypted DWN modules** (`src/features/tasks/module.ts`) with runtime record validation
+- **Shared reactive stores** (`src/features/tasks/store.ts`) consumed with `useFeature` and `useStore`
+- **Multi-list task management:** create/switch/delete lists and add, toggle, filter, rename, and delete tasks
+- **Live sync status & public profile** (`src/components/SyncBadge.tsx`, `src/components/ProfileCard.tsx`)
+- **Application-owned DWeb service worker** (`src/sw.ts`) bundled by Vite with no Workbox dependency
 
-```sh
-pnpm i
-docker compose up -d
-pnpm dev
-```
+## Run locally
 
-Build the production PWA with:
+Requires [Bun](https://bun.sh) (see `.bun-version`) or Node.js 22.12+.
 
 ```sh
-pnpm build
+bun install
+bun run dev
 ```
 
-## App Structure
+Open the local URL and click **Connect wallet**.
 
-- `src/enbox/EnboxProvider.tsx` owns the Enbox auth/session lifecycle.
-- `src/components/connect/connect-selector.tsx` chooses local identity creation or the SDK-managed wallet popup; `src/enbox/config.ts` defines the requested scopes.
-- `src/enbox/focus-board-protocol.ts` defines the custom board/task/share/import protocol.
-- `src/lib/focus-board-repository.ts` wraps typed Enbox protocol operations.
-- `src/components/focus-board/` contains the connected DApp experience.
-- `src/components/profile-settings.tsx` remains a DRL/profile editing example for local testing.
-
-## Focus Boards Protocol
-
-The custom protocol is `https://enbox.org/protocols/focus-board`.
-
-Records:
-
-- `board`: a top-level task board.
-- `board/task`: a task record. Subtasks are one level deep by setting the `parentTaskId` tag and data field.
-- `board/share`: a role record scoped to a board and recipient DID. The UI can create this from a Social Graph friend or a manually entered DID.
-- `importedBoard`: a local record that persists an applied shared board, so the user can navigate back to another DID's board quickly.
-
-Shared boards are viewed read-only. The owner keeps write access to their own boards, while imported boards query the owner's DWN with the `board/share` protocol role.
-
-## Verification
-
-Current checks:
+### Checks & production build
 
 ```sh
-pnpm lint
-pnpm build
+bun run lint
+bun run typecheck
+bun run test
+bun run build
+bun run preview
 ```
+
+## Build your own app
+
+Scaffold a fresh Enbox React starter in seconds:
+
+```sh
+bun create @enbox/dapp@latest my-app
+# or
+npm create @enbox/dapp@latest my-app
+```
+
+To target a self-hosted or custom wallet in your own deployment, pass `walletUrl` (to pin one wallet) or `wallets` (for a custom picker catalog) in `src/app/application.ts`. See the [custom wallet guide](https://enbox.id/docs/guides/custom-wallet).
+
+## License
+
+[Apache-2.0](./LICENSE)
