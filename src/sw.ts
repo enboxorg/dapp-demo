@@ -1,6 +1,8 @@
 /// <reference lib="webworker" />
 import { activatePolyfills } from '@enbox/browser';
 
+import { matchShellResponse, precacheShell } from './sw-cache.js';
+
 declare let self: ServiceWorkerGlobalScope;
 declare const __APP_SHELL__: { version: string; files: string[] };
 
@@ -14,8 +16,7 @@ if (import.meta.env.PROD) {
   const files = shell.files.map((file) => new URL(file, self.registration.scope).href);
 
   self.addEventListener('install', (event) => {
-    event.waitUntil(caches.open(cacheName).then((cache) =>
-      cache.addAll(files.map((url) => new Request(url, { cache: 'reload' })))));
+    event.waitUntil(caches.open(cacheName).then((cache) => precacheShell(cache, files)));
   });
   self.addEventListener('activate', (event) => {
     event.waitUntil(caches.keys().then((names) => Promise.all(
@@ -29,8 +30,11 @@ if (import.meta.env.PROD) {
       (url.pathname === index.pathname || url.pathname === root.pathname);
     const target = isIndex ? index.href : url.href;
     if (files.includes(target)) {
-      event.respondWith(caches.open(cacheName).then(async (cache) =>
-        await cache.match(target) ?? fetch(event.request)));
+      event.respondWith(
+        caches.open(cacheName).then((cache) =>
+          matchShellResponse(cache, target, event.request, isIndex),
+        ),
+      );
     }
   });
 }
