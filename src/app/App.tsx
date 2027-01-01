@@ -18,6 +18,12 @@ function readInitialTheme(): Theme {
   } catch {
     // Storage may be unavailable in restricted contexts.
   }
+  if (
+    typeof window.matchMedia === 'function'
+    && window.matchMedia('(prefers-color-scheme: light)').matches
+  ) {
+    return 'light';
+  }
   return 'dark';
 }
 
@@ -95,7 +101,7 @@ export function App() {
               className="button button-secondary"
               disabled={busy}
               onClick={() => {
-                void connection.connect().catch(() => {});
+                void connection.connect({ wallet: { theme: { appearance: theme } } }).catch(() => {});
               }}
             >
               {connection.isConnecting ? 'Reconnecting…' : 'Reconnect'}
@@ -131,7 +137,7 @@ export function App() {
                   className="button button-primary button-lg"
                   disabled={busy}
                   onClick={() => {
-                    void connection.connect().catch(() => {});
+                    void connection.connect({ wallet: { theme: { appearance: theme } } }).catch(() => {});
                   }}
                 >
                   {connection.isConnecting

@@ -237,6 +237,19 @@ beforeEach(() => {
       },
     },
   });
+  Object.defineProperty(window, 'matchMedia', {
+    configurable: true,
+    value: vi.fn((query: string) => ({
+      matches: false,
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    })),
+  });
   document.documentElement.dataset.theme = 'dark';
   listsData = [];
   tasksByContext = new Map();
@@ -263,10 +276,12 @@ beforeEach(() => {
 });
 
 describe('application config', () => {
-  it('omits walletUrl so the browser connect modal defaults to Enbox Dev while keeping More', () => {
+  it('configures appIcon, autoRefresh, and omits walletUrl so the modal defaults to Enbox Dev while keeping More', () => {
     expect('walletUrl' in applicationOptions.wallet).toBe(false);
     expect(applicationOptions.wallet.preferredMethod).toBe('browser');
     expect(applicationOptions.wallet.appName).toBe('Enbox Tasks');
+    expect(applicationOptions.wallet.appIcon).toBe('/favicon.svg');
+    expect(applicationOptions.connection).toEqual({ monitor: { autoRefresh: {} } });
   });
 });
 
@@ -307,12 +322,57 @@ describe('App', () => {
 
     const connectButton = screen.getByRole('button', { name: 'Connect wallet' });
     fireEvent.click(connectButton);
-    expect(connectionState.connect).toHaveBeenCalledTimes(1);
+    expect(connectionState.connect).toHaveBeenCalledWith({
+      wallet: { theme: { appearance: 'dark' } },
+    });
 
     const themeButton = screen.getByRole('button', { name: 'Switch to light theme' });
     fireEvent.click(themeButton);
     expect(document.documentElement.dataset.theme).toBe('light');
     expect(screen.getByRole('button', { name: 'Switch to dark theme' })).toBeInTheDocument();
+
+    fireEvent.click(connectButton);
+    expect(connectionState.connect).toHaveBeenLastCalledWith({
+      wallet: { theme: { appearance: 'light' } },
+    });
+  });
+
+  it('defaults initial theme to prefers-color-scheme: light and forwards theme on walletRepair reconnect', () => {
+    const originalMatchMedia = window.matchMedia;
+    Object.defineProperty(window, 'matchMedia', {
+      configurable: true,
+      value: vi.fn((query: string) => ({
+        matches: query === '(prefers-color-scheme: light)',
+        media: query,
+        onchange: null,
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      })),
+    });
+
+    try {
+      connectionState = createDefaultConnection({
+        isConnected: true,
+        did: 'did:dht:example1234567890abcdefghijklmnopqrstuvwxyz',
+        walletRepair: { reason: 'expired', status: 'required' },
+      });
+
+      render(<App />);
+      expect(document.documentElement.dataset.theme).toBe('light');
+
+      fireEvent.click(screen.getByRole('button', { name: 'Reconnect' }));
+      expect(connectionState.connect).toHaveBeenCalledWith({
+        wallet: { theme: { appearance: 'light' } },
+      });
+    } finally {
+      Object.defineProperty(window, 'matchMedia', {
+        configurable: true,
+        value: originalMatchMedia,
+      });
+    }
   });
 
   it('supports creating lists, adding/completing/editing/filtering/deleting tasks, and disconnecting', async () => {

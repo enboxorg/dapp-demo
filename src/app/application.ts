@@ -8,8 +8,14 @@ import { TaskBoardStore } from '../features/tasks/store.js';
 // Pass `walletUrl` to pin one wallet, or `wallets` (without `walletUrl`) for a custom catalog.
 export const applicationOptions = {
   stores: { tasks: TaskBoardStore },
+  connection: {
+    monitor: {
+      autoRefresh: {},
+    },
+  },
   wallet: {
     appName: app.name,
+    appIcon: '/favicon.svg',
     applicationId: app.id,
     preferredMethod: 'browser' as const,
   },
