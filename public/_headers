@@ -1,0 +1,5 @@
+/*
+  Referrer-Policy: strict-origin
+
+/sw.js
+  Cache-Control: no-cache, no-store, must-revalidate

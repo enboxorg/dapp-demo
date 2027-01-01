@@ -1,68 +1,48 @@
-import path from "path";
+import { createHash } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
 
-//@ts-expect-error - no types available
-import nodePolyfills from "vite-plugin-node-stdlib-browser";
+import react from '@vitejs/plugin-react';
+import { defineConfig, normalizePath } from 'vite';
 
-import { VitePWA } from "vite-plugin-pwa";
-import { defineConfig } from "vite";
-import react from "@vitejs/plugin-react";
+const appWorker = normalizePath(fileURLToPath(new URL('./src/sw.ts', import.meta.url)));
 
-// https://vitejs.dev/config/
 export default defineConfig({
-  base: '/',
-  define: {
-    global: "globalThis",
-  },
   plugins: [
-    nodePolyfills(),
     react(),
-    VitePWA({
-      strategies: "injectManifest",
-      srcDir: "src",
-      filename: "sw.ts",
-      registerType: "prompt",
-      injectRegister: "auto",
-
-      pwaAssets: {
-        disabled: false,
-        config: true,
-      },
-
-      manifest: {
-        name: "Enbox Focus Boards",
-        short_name: "Focus Boards",
-        description: "An Enbox DApp example for profile, social graph, and shared task boards",
-        theme_color: "#66c2ff",
-      },
-
-      injectManifest: {
-        maximumFileSizeToCacheInBytes: 5000000,
-        globPatterns: ["**/*.{js,css,html,json,svg,png,ico}"],
-        rollupFormat: "iife",
-        buildPlugins: {
-          rollup: [
-            {
-              name: "sw-process-shim",
-              renderChunk(code: string) {
-                const shim = 'if(typeof process==="undefined"){self.process={env:{},browser:true,emitWarning:function(){}};};\n';
-                return { code: shim + code, map: null };
-              },
-            },
-          ],
+    {
+      name: 'app-shell',
+      apply: 'build',
+      generateBundle: {
+        // Wait for Vite to emit the worker and finalize index.html.
+        order: 'post',
+        handler(_options, bundle) {
+          const worker = bundle['sw.js'];
+          if (worker?.type !== 'asset' || typeof worker.source !== 'string') {
+            this.error('The app service worker was not emitted.');
+          }
+          const files = Object.keys(bundle).filter((file) => !file.endsWith('.map')).sort();
+          const hash = createHash('sha256');
+          for (const file of files) {
+            const output = bundle[file];
+            if (!output) continue;
+            hash.update(file).update('\0').update(output.type === 'chunk' ? output.code : output.source);
+          }
+          worker.source = worker.source.replace('__APP_SHELL__', JSON.stringify({
+            version: hash.digest('hex').slice(0, 16),
+            files: files.filter((file) => file !== 'sw.js'),
+          }));
         },
       },
-
-      devOptions: {
-        enabled: true,
-        navigateFallback: "index.html",
-        suppressWarnings: false,
-        type: "module",
-      },
-    }),
+    },
   ],
-  resolve: {
-    alias: {
-      "@": path.resolve(__dirname, "./src"),
+  worker: {
+    format: 'es',
+    rollupOptions: {
+      output: {
+        entryFileNames: ({ facadeModuleId }) => facadeModuleId === appWorker ? 'sw.js' : 'assets/[name]-[hash].js',
+      },
     },
   },
+  server: { host: '127.0.0.1', headers: { 'Service-Worker-Allowed': '/' } },
+  preview: { host: '127.0.0.1' },
 });
