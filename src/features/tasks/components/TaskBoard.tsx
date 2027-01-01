@@ -33,11 +33,14 @@ export function TaskBoard({
   const creatingList = listCreate.pendingCount > 0;
 
   useEffect(() => {
-    if (didAutoSelectRef.current) return;
-    if (lists.status !== 'ready') return;
-    didAutoSelectRef.current = true;
+    if (didAutoSelectRef.current || lists.status !== 'ready') return;
+    if (selectedContextId !== null) {
+      didAutoSelectRef.current = true;
+      return;
+    }
     const first = lists.records[0];
-    if (selectedContextId === null && first !== undefined) {
+    if (first !== undefined) {
+      didAutoSelectRef.current = true;
       void board.activeTasks.select(first.record.contextId).catch(() => {});
     }
   }, [board.activeTasks, lists.records, lists.status, selectedContextId]);
@@ -63,11 +66,16 @@ export function TaskBoard({
   }
 
   async function handleDeleteList(recordId: string, contextId: string) {
-    const fallback = lists.records.find(({ record }) => record.id !== recordId);
     try {
       await board.deleteList(recordId);
-      if (board.lists.delete.isCurrent() && selectedContextId === contextId) {
-        await board.activeTasks.select(fallback?.record.contextId ?? null);
+      if (
+        board.lists.delete.isCurrent()
+        && board.activeTasks.getSnapshot().selection === contextId
+      ) {
+        const nextList = board.lists
+          .getSnapshot()
+          .records.find(({ record }) => record.id !== recordId);
+        await board.activeTasks.select(nextList?.record.contextId ?? null);
       }
     } catch {
       // Exposed by listDelete.error below.

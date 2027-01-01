@@ -120,6 +120,12 @@ function createFakeBoard() {
       delete: listsDelete,
       retry: vi.fn(async () => {}),
       loadMore: vi.fn(async () => {}),
+      getSnapshot: () => ({
+        status: 'ready' as const,
+        records: listsData,
+        hasMore: false,
+        isLoadingMore: false,
+      }),
     },
     tasks: {
       within: getTaskCollection,
@@ -129,6 +135,13 @@ function createFakeBoard() {
       select: vi.fn(async (next: string | null) => {
         selectedContext = next;
         notify();
+      }),
+      getSnapshot: () => ({
+        status: selectedContext === null ? ('idle' as const) : ('ready' as const),
+        selection: selectedContext,
+        records: selectedContext === null ? [] : (tasksByContext.get(selectedContext) ?? []),
+        hasMore: false,
+        isLoadingMore: false,
       }),
     },
     createList: (name: string) => listsCreate.run({ name: name.trim() }),
@@ -414,5 +427,70 @@ describe('App', () => {
     await waitFor(() => {
       expect(screen.getByRole('heading', { name: 'Errands' })).toBeInTheDocument();
     });
+  });
+
+  it('auto-selects the first list when remote sync populates an initially empty workspace', async () => {
+    connectionState = createDefaultConnection({
+      isConnected: true,
+      did: 'did:dht:example1234567890abcdefghijklmnopqrstuvwxyz',
+      identityName: 'Alex',
+      sync: { connectivity: 'online', state: 'syncing', remotes: [] },
+    });
+
+    render(<App />);
+    expect(screen.getByRole('heading', { name: 'Start with a list' })).toBeInTheDocument();
+
+    // Simulate remote sync delivering an existing encrypted list after initial empty ready state
+    listsData = [{ record: { id: 'synced-1', contextId: 'synced-1' }, value: { name: 'Synced Projects' } }];
+    notify();
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'Synced Projects' })).toBeInTheDocument();
+    });
+  });
+
+  it('does not overwrite a newer selection if the user switches lists while delete is in flight', async () => {
+    listsData = [
+      { record: { id: 'list-a', contextId: 'list-a' }, value: { name: 'Alpha' } },
+      { record: { id: 'list-b', contextId: 'list-b' }, value: { name: 'Beta' } },
+      { record: { id: 'list-c', contextId: 'list-c' }, value: { name: 'Gamma' } },
+    ];
+    selectedContext = 'list-a';
+    connectionState = createDefaultConnection({
+      isConnected: true,
+      did: 'did:dht:example1234567890abcdefghijklmnopqrstuvwxyz',
+      identityName: 'Alex',
+      sync: { connectivity: 'online', state: 'caught-up', remotes: [] },
+    });
+
+    let finishDelete: (() => void) | undefined;
+    fakeBoard.deleteList = vi.fn(
+      (id: string) =>
+        new Promise<void>((resolve) => {
+          finishDelete = () => {
+            listsData = listsData.filter((row) => row.record.id !== id);
+            notify();
+            resolve();
+          };
+        }),
+    );
+
+    render(<App />);
+    expect(screen.getByRole('heading', { name: 'Alpha' })).toBeInTheDocument();
+
+    // Start deleting active list Alpha, then immediately switch to Gamma before delete resolves
+    fireEvent.click(screen.getByRole('button', { name: 'Delete list Alpha' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Gamma' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'Gamma' })).toBeInTheDocument();
+    });
+
+    finishDelete?.();
+
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: 'Alpha' })).not.toBeInTheDocument();
+    });
+    expect(screen.getByRole('heading', { name: 'Gamma' })).toBeInTheDocument();
   });
 });
