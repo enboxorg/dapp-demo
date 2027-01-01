@@ -8,10 +8,13 @@ export async function stripRedirect(response: Response): Promise<Response> {
   if (!response.redirected) {
     return response;
   }
+  const headers = new Headers(response.headers);
+  headers.delete('content-encoding');
+  headers.delete('content-length');
   return new Response(await response.arrayBuffer(), {
     status: response.status,
     statusText: response.statusText,
-    headers: response.headers,
+    headers,
   });
 }
 

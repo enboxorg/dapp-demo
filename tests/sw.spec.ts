@@ -7,7 +7,13 @@ function makeRedirectedResponse(body: string, init: ResponseInit = {}): Response
   const response = new Response(body, {
     status: 200,
     statusText: 'OK',
-    headers: { 'content-type': 'text/html; charset=utf-8', 'x-test': 'kept', ...init.headers },
+    headers: {
+      'content-type': 'text/html; charset=utf-8',
+      'content-encoding': 'br',
+      'content-length': '12',
+      'x-test': 'kept',
+      ...init.headers,
+    },
     ...init,
   });
   Object.defineProperty(response, 'redirected', { value: true });
@@ -15,7 +21,7 @@ function makeRedirectedResponse(body: string, init: ResponseInit = {}): Response
 }
 
 describe('service worker shell cache helpers', () => {
-  it('strips redirected=true while preserving status, headers, and body', async () => {
+  it('strips redirected=true and stale encoding/length headers while preserving status, headers, and body', async () => {
     const redirected = makeRedirectedResponse('<!doctype html><h1>Enbox Tasks</h1>');
     expect(redirected.redirected).toBe(true);
 
@@ -24,6 +30,8 @@ describe('service worker shell cache helpers', () => {
     expect(clean.status).toBe(200);
     expect(clean.statusText).toBe('OK');
     expect(clean.headers.get('content-type')).toBe('text/html; charset=utf-8');
+    expect(clean.headers.get('content-encoding')).toBeNull();
+    expect(clean.headers.get('content-length')).toBeNull();
     expect(clean.headers.get('x-test')).toBe('kept');
     expect(await clean.text()).toBe('<!doctype html><h1>Enbox Tasks</h1>');
   });
